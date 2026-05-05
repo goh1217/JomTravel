@@ -48,6 +48,10 @@ class AuthService extends ChangeNotifier {
         'isSuspended': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
+      
+      // Fetch and set the user in state immediately
+      _currentUser = await getCurrentUserProfile(cred.user!.uid);
+      notifyListeners();
     }
   }
 
@@ -84,6 +88,10 @@ class AuthService extends ChangeNotifier {
         'status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
       });
+      
+      // Fetch and set the user in state immediately
+      _currentUser = await getCurrentUserProfile(uid);
+      notifyListeners();
     }
   }
 

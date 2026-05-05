@@ -95,7 +95,8 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
 
       if (mounted) {
         _showSnackBar('Registration successful!');
-        await Future.delayed(const Duration(seconds: 1));
+        // Wait a moment for Provider to update
+        await Future.delayed(const Duration(milliseconds: 300));
         if (mounted) {
           Navigator.pushAndRemoveUntil(
             context,

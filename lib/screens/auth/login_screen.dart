@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
 import '../traveler/traveler_home_screen.dart';
 import '../business/business_dashboard_screen.dart';
+import '../admin/admin_dashboard_screen.dart';
 import 'traveler_register_screen.dart';
 import 'business_register_screen.dart';
 
@@ -33,9 +34,52 @@ class _LoginScreenState extends State<LoginScreen> {
       await authService.login(_emailController.text, _passwordController.text);
 
       if (mounted) {
-        // The AuthWrapper in main.dart will handle routing
-        // Just show success message
-        _showSnackBar('Login successful!');
+        // Fetch user profile to get role
+        final user = FirebaseAuth.instance.currentUser;
+        if (user != null) {
+          final userProfile = await authService.getCurrentUserProfile(user.uid);
+          
+          if (userProfile != null) {
+            // Set user in Provider state
+            authService.setUser(userProfile);
+            
+            if (userProfile.isSuspended) {
+              await FirebaseAuth.instance.signOut();
+              if (mounted) {
+                _showSnackBar('Your account has been suspended. Contact support.');
+              }
+              return;
+            }
+
+            // Navigate based on role
+            if (mounted) {
+              if (userProfile.role == 'traveler') {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (_) => const TravelerHomeScreen()),
+                  (route) => false,
+                );
+              } else if (userProfile.role == 'business_owner') {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (_) => const BusinessDashboardScreen()),
+                  (route) => false,
+                );
+              } else if (userProfile.role == 'admin') {
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+                  (route) => false,
+                );
+              }
+            }
+          } else {
+            if (mounted) {
+              _showSnackBar('User profile not found. Please contact support.');
+              await FirebaseAuth.instance.signOut();
+            }
+          }
+        }
       }
     } on FirebaseAuthException catch (e) {
       String message = 'Login failed';
@@ -45,10 +89,12 @@ class _LoginScreenState extends State<LoginScreen> {
         message = 'Incorrect password.';
       } else if (e.code == 'too-many-requests') {
         message = 'Too many failed attempts. Try again later.';
+      } else if (e.code == 'invalid-email') {
+        message = 'Invalid email format.';
       }
       if (mounted) _showSnackBar(message);
     } catch (e) {
-      if (mounted) _showSnackBar('Network error. Please try again.');
+      if (mounted) _showSnackBar('Error: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
