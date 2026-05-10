@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'screens/auth/login_screen.dart';
-import 'screens/traveler/traveler_home_screen.dart';
+import 'screens/traveler/traveler_shell.dart';
 import 'screens/business/business_dashboard_screen.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
 
@@ -97,7 +97,7 @@ class AuthWrapper extends StatelessWidget {
             }
 
             if (appUser.role == 'traveler') {
-              return const TravelerHomeScreen();
+              return const TravelerShell();
             } else if (appUser.role == 'business_owner') {
               return const BusinessDashboardScreen();
             } else if (appUser.role == 'admin') {

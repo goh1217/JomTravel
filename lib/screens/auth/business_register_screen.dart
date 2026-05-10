@@ -173,7 +173,7 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                value: _selectedBusinessType,
+                initialValue: _selectedBusinessType,
                 onChanged: (value) {
                   setState(() => _selectedBusinessType = value!);
                 },
@@ -194,7 +194,7 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                value: _selectedState,
+                initialValue: _selectedState,
                 onChanged: (value) {
                   setState(() => _selectedState = value!);
                 },
