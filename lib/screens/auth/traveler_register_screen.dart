@@ -198,7 +198,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                value: _selectedNationality,
+                initialValue: _selectedNationality,
                 onChanged: (value) {
                   setState(() => _selectedNationality = value!);
                 },
@@ -219,7 +219,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                value: _selectedDiet,
+                initialValue: _selectedDiet,
                 onChanged: (value) {
                   setState(() => _selectedDiet = value!);
                 },
