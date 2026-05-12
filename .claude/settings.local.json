@@ -20,7 +20,15 @@
       "PowerShell(New-Item -ItemType Directory -Force -Path \"F:\\\\Android\\\\avd\" | Out-Null; \"Source size: $\\(\\(Get-ChildItem 'C:\\\\Users\\\\User\\\\.android\\\\avd\\\\Pixel_7_2.avd' -Recurse | Measure-Object -Property Length -Sum\\).Sum / 1GB\\) GB\"; \"Free on F: $\\(\\(Get-PSDrive F\\).Free / 1GB\\) GB\")",
       "PowerShell(& \"D:\\\\Android\\\\Sdk\\\\emulator\\\\emulator.exe\" -list-avds)",
       "Bash(flutter emulators *)",
-      "Bash(flutter run *)"
+      "Bash(flutter run *)",
+      "Bash(git -C F:/MAP_PROJECT status)",
+      "Bash(git -C F:/MAP_PROJECT branch --show-current)",
+      "Bash(git -C F:/MAP_PROJECT log --oneline origin/main..HEAD)",
+      "Bash(git -C F:/MAP_PROJECT diff origin/main...HEAD --stat)",
+      "Bash(git -C F:/MAP_PROJECT push -u origin owyeehao)",
+      "Bash(git -C F:/MAP_PROJECT add lib pubspec.yaml pubspec.lock)",
+      "Bash(git -C F:/MAP_PROJECT commit -m \"feat: admin panel, attraction details, route map, edit itinerary, global logout, auth error handling\")",
+      "Bash(git -C F:/MAP_PROJECT push)"
     ]
   }
 }
