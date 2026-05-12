@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../data/malaysia_data.dart';
+import 'attraction_detail_screen.dart';
+import 'route_map_screen.dart';
 
 class ItineraryScreen extends StatefulWidget {
   final TripItinerary itinerary;
@@ -13,19 +15,62 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   int _selectedDay = 0;
   int _activeTab = 0;
   int _activeActivity = 0;
+  bool _editMode = false;
   final List<bool> _packedClothing = [];
   final List<bool> _packedEssentials = [];
+
+  /// Mutable copy of the itinerary's days so the user can add/remove stops.
+  late List<_EditableDay> _days;
 
   static const _tabs = ['Itinerary', 'Transport', 'Docs', 'Packing'];
 
   @override
   void initState() {
     super.initState();
-    _packedClothing.addAll(List.filled(widget.itinerary.clothingPacking.length, false));
-    _packedEssentials.addAll(List.filled(widget.itinerary.essentialsPacking.length, false));
+    _packedClothing
+        .addAll(List.filled(widget.itinerary.clothingPacking.length, false));
+    _packedEssentials
+        .addAll(List.filled(widget.itinerary.essentialsPacking.length, false));
+    _days = widget.itinerary.days
+        .map((d) => _EditableDay(
+              day: d.day,
+              date: d.date,
+              activities: List<Activity>.from(d.activities),
+            ))
+        .toList();
   }
 
   TripItinerary get _itin => widget.itinerary;
+
+  List<Activity> get _allActivities =>
+      _days.expand((d) => d.activities).toList();
+
+  void _removeStop(int dayIdx, int actIdx) {
+    setState(() {
+      _days[dayIdx].activities.removeAt(actIdx);
+      _activeActivity = 0;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Stop removed')),
+    );
+  }
+
+  Future<void> _addStop(int dayIdx) async {
+    final result = await showModalBottomSheet<Activity>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => _AddStopSheet(stateId: _itin.stateId),
+    );
+    if (result != null) {
+      setState(() {
+        _days[dayIdx].activities.add(result);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -221,23 +266,64 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   // ── Itinerary tab ──────────────────────────────────────────────────────────
 
   Widget _buildItineraryTab() {
-    if (_itin.days.isEmpty) {
+    if (_days.isEmpty) {
       return const Center(child: Text('No itinerary available.'));
     }
-    final day = _itin.days[_selectedDay];
+    if (_selectedDay >= _days.length) _selectedDay = 0;
+    final day = _days[_selectedDay];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Edit + map toolbar
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.map_outlined, size: 16),
+                  label: const Text('View map'),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => RouteMapScreen(
+                          destination: _itin.destination,
+                          stateId: _itin.stateId,
+                          activities: _allActivities,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: Icon(
+                    _editMode ? Icons.check : Icons.edit_outlined,
+                    size: 16,
+                  ),
+                  label: Text(_editMode ? 'Done' : 'Edit'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _editMode ? kGreen700 : kBlue700,
+                    side: BorderSide(
+                        color: _editMode ? kGreen500 : kBlue600),
+                  ),
+                  onPressed: () => setState(() => _editMode = !_editMode),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           // Day selector
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: List.generate(_itin.days.length, (i) {
+              children: List.generate(_days.length, (i) {
                 final active = _selectedDay == i;
-                final d = _itin.days[i];
+                final d = _days[i];
                 return GestureDetector(
                   onTap: () => setState(() {
                     _selectedDay = i;
@@ -286,7 +372,20 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: GestureDetector(
-                onTap: () => setState(() => _activeActivity = i),
+                onTap: () {
+                  setState(() => _activeActivity = i);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AttractionDetailScreen(
+                        activity: act,
+                        onRemove: _editMode
+                            ? () => _removeStop(_selectedDay, i)
+                            : null,
+                      ),
+                    ),
+                  );
+                },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   decoration: BoxDecoration(
@@ -371,6 +470,25 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                                     ),
                                   ),
                                 ),
+                              if (_editMode)
+                                Positioned(
+                                  bottom: 10, left: 10,
+                                  child: Material(
+                                    color: Colors.red,
+                                    shape: const CircleBorder(),
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: () =>
+                                          _removeStop(_selectedDay, i),
+                                      child: const SizedBox(
+                                        width: 30,
+                                        height: 30,
+                                        child: Icon(Icons.delete,
+                                            color: Colors.white, size: 16),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -452,6 +570,23 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               ),
             );
           }),
+          if (_editMode)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add stop'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kBlue600,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  onPressed: () => _addStop(_selectedDay),
+                ),
+              ),
+            ),
           // Optimised note
           Container(
             padding: const EdgeInsets.all(12),
@@ -939,3 +1074,176 @@ Widget _netImg(String url) {
 }
 
 const kSlate300 = Color(0xFFCBD5E1);
+
+// ── Edit-mode helpers ────────────────────────────────────────────────────────
+
+class _EditableDay {
+  final int day;
+  final String date;
+  final List<Activity> activities;
+  _EditableDay({
+    required this.day,
+    required this.date,
+    required this.activities,
+  });
+}
+
+class _AddStopSheet extends StatefulWidget {
+  final String stateId;
+  const _AddStopSheet({required this.stateId});
+
+  @override
+  State<_AddStopSheet> createState() => _AddStopSheetState();
+}
+
+class _AddStopSheetState extends State<_AddStopSheet> {
+  final _titleCtrl = TextEditingController();
+  final _locationCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
+  String _duration = '1h';
+  String _type = 'sightseeing';
+
+  static const _types = [
+    'sightseeing', 'food', 'culture', 'nature', 'shopping', 'rest'
+  ];
+  static const _durations = ['30min', '1h', '1.5h', '2h', '3h', 'half day'];
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _locationCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  String _fmtTime(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  void _save() {
+    if (_titleCtrl.text.trim().isEmpty || _locationCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Name and location required')),
+      );
+      return;
+    }
+    Navigator.pop(
+      context,
+      Activity(
+        time: _fmtTime(_time),
+        title: _titleCtrl.text.trim(),
+        location: _locationCtrl.text.trim(),
+        duration: _duration,
+        type: _type,
+        image: 'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=400',
+        description: _descCtrl.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Add stop',
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: kSlate800)),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _titleCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Name',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _locationCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Location',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.access_time, size: 16),
+                  label: Text(_fmtTime(_time)),
+                  onPressed: () async {
+                    final picked = await showTimePicker(
+                        context: context, initialTime: _time);
+                    if (picked != null) setState(() => _time = picked);
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _duration,
+                  items: _durations
+                      .map((d) =>
+                          DropdownMenuItem(value: d, child: Text(d)))
+                      .toList(),
+                  onChanged: (v) =>
+                      setState(() => _duration = v ?? _duration),
+                  decoration: const InputDecoration(
+                    labelText: 'Duration',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _type,
+            items: _types
+                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                .toList(),
+            onChanged: (v) => setState(() => _type = v ?? _type),
+            decoration: const InputDecoration(
+              labelText: 'Type',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _descCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Notes (optional)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.check),
+              label: const Text('Add to itinerary'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kBlue600,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: _save,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
