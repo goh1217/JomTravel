@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/malaysia_data.dart';
+import '../../widgets/logout_action.dart';
 import 'traveler_home_screen.dart';
 import 'plan_trip_screen.dart';
 import 'community_screen.dart';
@@ -22,9 +23,18 @@ class _TravelerShellState extends State<TravelerShell> {
     ProfileScreen(),
   ];
 
+  static const _titles = <String>['Home', 'Plan Trip', 'Community', 'Profile'];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: Text(_titles[_currentIndex]),
+        backgroundColor: Colors.white,
+        foregroundColor: kSlate800,
+        elevation: 1,
+        actions: const [LogoutAction()],
+      ),
       body: IndexedStack(
         index: _currentIndex,
         children: _screens,

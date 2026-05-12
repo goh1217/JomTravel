@@ -69,6 +69,11 @@ class Activity {
   final String type;
   final String image;
   final String description;
+  final String openingHours;
+  final List<String> dietary;
+  final List<String> photos;
+  final double? lat;
+  final double? lng;
   const Activity({
     required this.time,
     required this.title,
@@ -77,7 +82,41 @@ class Activity {
     required this.type,
     required this.image,
     required this.description,
+    this.openingHours = '9:00 AM – 6:00 PM',
+    this.dietary = const ['Halal-friendly'],
+    this.photos = const [],
+    this.lat,
+    this.lng,
   });
+
+  /// Returns a list of photo URLs to show in detail screens (falls back to
+  /// the primary `image` when no extra photos are supplied).
+  List<String> get gallery => photos.isEmpty ? [image] : [image, ...photos];
+
+  Activity copyWith({
+    String? time,
+    String? title,
+    String? location,
+    String? duration,
+    String? type,
+    String? image,
+    String? description,
+  }) {
+    return Activity(
+      time: time ?? this.time,
+      title: title ?? this.title,
+      location: location ?? this.location,
+      duration: duration ?? this.duration,
+      type: type ?? this.type,
+      image: image ?? this.image,
+      description: description ?? this.description,
+      openingHours: openingHours,
+      dietary: dietary,
+      photos: photos,
+      lat: lat,
+      lng: lng,
+    );
+  }
 }
 
 class DayPlan {
