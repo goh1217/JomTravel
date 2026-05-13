@@ -8,8 +8,6 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-import java.util.Properties
-
 android {
     namespace = "com.example.jomtravel"
     compileSdk = flutter.compileSdkVersion
@@ -33,17 +31,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-
-        // Load API keys from local secrets.properties
-        val secretsFile = rootProject.file("secrets.properties")
-        val secrets = Properties()
-        if (secretsFile.exists()) {
-            secrets.load(secretsFile.inputStream())
-        }
-
-        // Add to manifest placeholders
-        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = 
-            secrets.getProperty("GOOGLE_MAPS_API_KEY", "YOUR_GOOGLE_MAPS_API_KEY_HERE")
     }
 
     buildTypes {

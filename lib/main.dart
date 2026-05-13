@@ -2,25 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
-import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
-import 'providers/map_provider.dart';
 import 'screens/auth/login_screen.dart';
-import 'screens/traveler/traveler_shell.dart';
+import 'screens/traveler/traveler_home_screen.dart';
 import 'screens/business/business_dashboard_screen.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Enable latest Android Maps renderer (recommended over legacy renderer)
-  final mapsImpl = GoogleMapsFlutterPlatform.instance;
-  if (mapsImpl is GoogleMapsFlutterAndroid) {
-    mapsImpl.useAndroidViewSurface = true;
-  }
-
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -29,7 +19,6 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthService()),
-        ChangeNotifierProvider(create: (_) => MapProvider()),
       ],
       child: const MyApp(),
     ),
@@ -108,7 +97,7 @@ class AuthWrapper extends StatelessWidget {
             }
 
             if (appUser.role == 'traveler') {
-              return const TravelerShell();
+              return const TravelerHomeScreen();
             } else if (appUser.role == 'business_owner') {
               return const BusinessDashboardScreen();
             } else if (appUser.role == 'admin') {

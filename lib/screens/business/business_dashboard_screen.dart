@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
-import '../../widgets/logout_action.dart';
 import '../auth/login_screen.dart';
 
 class BusinessDashboardScreen extends StatefulWidget {
@@ -23,7 +22,6 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
         title: const Text('Business Dashboard'),
         centerTitle: true,
         elevation: 0,
-        actions: const [LogoutAction()],
       ),
       body: user == null
           ? const Center(child: CircularProgressIndicator())
