@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
+import '../../services/auth_error_messages.dart';
 import '../../services/auth_service.dart';
 import '../traveler/traveler_home_screen.dart';
 import '../business/business_dashboard_screen.dart';
@@ -81,20 +82,8 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         }
       }
-    } on FirebaseAuthException catch (e) {
-      String message = 'Login failed';
-      if (e.code == 'user-not-found') {
-        message = 'User not found. Please register.';
-      } else if (e.code == 'wrong-password') {
-        message = 'Incorrect password.';
-      } else if (e.code == 'too-many-requests') {
-        message = 'Too many failed attempts. Try again later.';
-      } else if (e.code == 'invalid-email') {
-        message = 'Invalid email format.';
-      }
-      if (mounted) _showSnackBar(message);
     } catch (e) {
-      if (mounted) _showSnackBar('Error: $e');
+      if (mounted) _showSnackBar(authErrorMessage(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -113,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _showSnackBar('Password reset email sent. Check your inbox.');
       }
     } catch (e) {
-      if (mounted) _showSnackBar('Failed to send reset email.');
+      if (mounted) _showSnackBar(authErrorMessage(e));
     }
   }
 

@@ -1,7 +1,13 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
 import '../auth/login_screen.dart';
+import '../../widgets/logout_action.dart';
+import 'admin_settings_screen.dart';
+import 'manage_users_screen.dart';
+import 'pending_registrations_screen.dart';
+import 'reports_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -32,6 +38,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       appBar: AppBar(
         title: const Text('Admin Dashboard'),
         centerTitle: true,
+        actions: const [LogoutAction()],
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -119,6 +126,37 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               const SizedBox(height: 16),
 
+              // Live pending-count tile
+              StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance
+                    .collection('businesses')
+                    .where('status', isEqualTo: 'pending')
+                    .snapshots(),
+                builder: (context, snap) {
+                  final count = snap.data?.docs.length ?? 0;
+                  return Card(
+                    color: count > 0 ? Colors.orange[50] : null,
+                    child: ListTile(
+                      leading: const Icon(Icons.pending_actions,
+                          color: Colors.orange, size: 32),
+                      title: const Text('Pending Business Registrations'),
+                      subtitle: Text('$count awaiting review'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                const PendingRegistrationsScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
@@ -130,21 +168,45 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     icon: Icons.business_center,
                     title: 'Manage Businesses',
                     color: const Color(0xFF1B6CA8),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const PendingRegistrationsScreen(),
+                      ),
+                    ),
                   ),
                   _buildActionCard(
                     icon: Icons.people,
                     title: 'Manage Users',
                     color: const Color(0xFF27AE60),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ManageUsersScreen(),
+                      ),
+                    ),
                   ),
                   _buildActionCard(
                     icon: Icons.report,
                     title: 'View Reports',
                     color: Colors.orange,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ReportsScreen(),
+                      ),
+                    ),
                   ),
                   _buildActionCard(
                     icon: Icons.settings,
                     title: 'Settings',
                     color: Colors.purple,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AdminSettingsScreen(),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -172,19 +234,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     required IconData icon,
     required String title,
     required Color color,
+    VoidCallback? onTap,
   }) {
     return Card(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 40, color: color),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
-          ),
-        ],
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 40, color: color),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }

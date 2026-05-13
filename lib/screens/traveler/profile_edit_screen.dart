@@ -166,7 +166,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
               // Nationality Dropdown
               DropdownButtonFormField<String>(
-                value: _selectedNationality,
+                initialValue: _selectedNationality,
                 onChanged: (value) {
                   setState(() => _selectedNationality = value!);
                 },
@@ -188,7 +188,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
               // Dietary Preference Dropdown
               DropdownButtonFormField<String>(
-                value: _selectedDiet,
+                initialValue: _selectedDiet,
                 onChanged: (value) {
                   setState(() => _selectedDiet = value!);
                 },

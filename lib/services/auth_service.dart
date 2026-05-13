@@ -100,8 +100,9 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    _currentUser = null;
     await _auth.signOut();
+    _currentUser = null;
+    notifyListeners();
   }
 
   Future<void> resetPassword(String email) async {
