@@ -9,6 +9,7 @@ firebase_options.dart
 .env.*.local
 *.jks
 *.keystore
+android/secrets.properties
 
 # ============================================================
 # Miscellaneous

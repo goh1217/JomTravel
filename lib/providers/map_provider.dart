@@ -1,0 +1,82 @@
+import 'package:flutter/foundation.dart';
+
+import '../data/malaysia_data.dart';
+import '../models/place_details.dart';
+import '../services/places_service.dart';
+
+/// Manages selected-day state, marker selection, and lazy place-detail loading
+/// for the [RouteMapScreen].
+class MapProvider extends ChangeNotifier {
+  final PlacesService _placesService = PlacesService();
+
+  int _selectedDayIndex;
+  Activity? _selectedPlace;
+  PlaceDetails? _placeDetails;
+  bool _isLoadingDetails = false;
+  String? _error;
+
+  MapProvider({int initialDayIndex = 0})
+      : _selectedDayIndex = initialDayIndex;
+
+  // ── Getters ──────────────────────────────────────────────────────────────
+
+  int get selectedDayIndex => _selectedDayIndex;
+  Activity? get selectedPlace => _selectedPlace;
+  PlaceDetails? get placeDetails => _placeDetails;
+  bool get isLoadingDetails => _isLoadingDetails;
+  String? get error => _error;
+
+  bool get hasSelection => _selectedPlace != null;
+
+  // ── Actions ──────────────────────────────────────────────────────────────
+
+  /// Switch to a different day — clears any open place detail panel.
+  void selectDay(int index) {
+    if (_selectedDayIndex == index) return;
+    _selectedDayIndex = index;
+    _selectedPlace = null;
+    _placeDetails = null;
+    _error = null;
+    _isLoadingDetails = false;
+    notifyListeners();
+  }
+
+  /// Tap a marker → lazy-fetch place details from Places API (New).
+  Future<void> selectPlace(Activity activity) async {
+    // If same place tapped again, toggle off
+    if (_selectedPlace == activity) {
+      clearSelection();
+      return;
+    }
+
+    _selectedPlace = activity;
+    _placeDetails = null;
+    _error = null;
+    _isLoadingDetails = true;
+    notifyListeners();
+
+    if (activity.city != null && activity.city!.isNotEmpty) {
+      _placeDetails = await _placesService.getPlaceInfo(
+        activity.title,
+        activity.city!,
+      );
+      if (_placeDetails == null) {
+        _error = 'Could not load place details';
+      }
+    } else {
+      _error = 'No city configured for this stop';
+    }
+
+    _isLoadingDetails = false;
+    notifyListeners();
+  }
+
+  /// Dismiss the place detail panel.
+  void clearSelection() {
+    _selectedPlace = null;
+    _placeDetails = null;
+    _error = null;
+    _isLoadingDetails = false;
+    notifyListeners();
+  }
+}

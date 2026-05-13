@@ -42,9 +42,6 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
   TripItinerary get _itin => widget.itinerary;
 
-  List<Activity> get _allActivities =>
-      _days.expand((d) => d.activities).toList();
-
   void _removeStop(int dayIdx, int actIdx) {
     setState(() {
       _days[dayIdx].activities.removeAt(actIdx);
@@ -124,27 +121,44 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               ),
             ),
           ),
-          // AI badge
+          // AI badge and close button
           Positioned(
             top: 12, right: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: Colors.white.withAlpha(51),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 6, height: 6,
-                    decoration: const BoxDecoration(
-                        color: kGreen500, shape: BoxShape.circle),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(51),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: 5),
-                  const Text('AI Optimised',
-                      style: TextStyle(color: Colors.white, fontSize: 10)),
-                ],
-              ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 6, height: 6,
+                        decoration: const BoxDecoration(
+                            color: kGreen500, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 5),
+                      const Text('AI Optimised',
+                          style: TextStyle(color: Colors.white, fontSize: 10)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => Navigator.popUntil(context, (route) => route.isFirst),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(51),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.close, color: Colors.white, size: 22),
+                  ),
+                ),
+              ],
             ),
           ),
           // Destination info
@@ -289,9 +303,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                       context,
                       MaterialPageRoute(
                         builder: (_) => RouteMapScreen(
-                          destination: _itin.destination,
-                          stateId: _itin.stateId,
-                          activities: _allActivities,
+                          itinerary: _itin,
+                          initialDayIndex: _selectedDay,
                         ),
                       ),
                     );

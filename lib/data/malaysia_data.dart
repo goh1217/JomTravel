@@ -11,6 +11,7 @@ const kIndigo800 = Color(0xFF3730A3);
 const kSlate50 = Color(0xFFF8FAFC);
 const kSlate100 = Color(0xFFF1F5F9);
 const kSlate200 = Color(0xFFE2E8F0);
+const kSlate300 = Color(0xFFCBD5E1);
 const kSlate400 = Color(0xFF94A3B8);
 const kSlate500 = Color(0xFF64748B);
 const kSlate600 = Color(0xFF475569);
@@ -74,6 +75,9 @@ class Activity {
   final List<String> photos;
   final double? lat;
   final double? lng;
+  /// The city used to resolve the Place ID at runtime (e.g. "Kuala Lumpur").
+  final String? city;
+
   const Activity({
     required this.time,
     required this.title,
@@ -87,6 +91,7 @@ class Activity {
     this.photos = const [],
     this.lat,
     this.lng,
+    this.city,
   });
 
   /// Returns a list of photo URLs to show in detail screens (falls back to
@@ -101,6 +106,7 @@ class Activity {
     String? type,
     String? image,
     String? description,
+    String? city,
   }) {
     return Activity(
       time: time ?? this.time,
@@ -115,6 +121,7 @@ class Activity {
       photos: photos,
       lat: lat,
       lng: lng,
+      city: city ?? this.city,
     );
   }
 }
@@ -123,7 +130,14 @@ class DayPlan {
   final int day;
   final String date;
   final List<Activity> activities;
-  const DayPlan({required this.day, required this.date, required this.activities});
+  /// Encoded polyline from Directions API — reserved for future route drawing.
+  final String? routePolyline;
+  const DayPlan({
+    required this.day,
+    required this.date,
+    required this.activities,
+    this.routePolyline,
+  });
 }
 
 class TripDocument {
@@ -330,24 +344,32 @@ const kKLItinerary = TripItinerary(
         location: 'KLCC, KL', duration: '2h', type: 'sightseeing',
         image: 'https://images.unsplash.com/photo-1736249296811-409726108046?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: 'Visit the iconic 88-floor towers and KLCC park.',
+        lat: 3.1579, lng: 101.7118,
+        city: 'Kuala Lumpur',
       ),
       Activity(
         time: '12:00', title: 'Lunch at Jalan Alor Food Street',
         location: 'Bukit Bintang, KL', duration: '1.5h', type: 'food',
         image: 'https://images.unsplash.com/photo-1689198920518-39a33be29d2b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: 'Hawker food heaven — satay, char kuey teow, durian.',
+        lat: 3.1455, lng: 101.7086,
+        city: 'Kuala Lumpur',
       ),
       Activity(
         time: '14:30', title: 'KL Tower Observation Deck',
         location: 'Bukit Nanas, KL', duration: '1.5h', type: 'sightseeing',
         image: 'https://images.unsplash.com/photo-1740447160347-150f1f29be92?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: '421m tower with panoramic views over KL city.',
+        lat: 3.1529, lng: 101.7038,
+        city: 'Kuala Lumpur',
       ),
       Activity(
         time: '17:30', title: 'Bukit Bintang Shopping Strip',
         location: 'Bukit Bintang, KL', duration: '2h', type: 'shopping',
         image: 'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: 'Pavilion KL, Starhill Gallery & street vendors.',
+        lat: 3.1487, lng: 101.7117,
+        city: 'Kuala Lumpur',
       ),
     ]),
     DayPlan(day: 2, date: 'Apr 16', activities: [
@@ -356,18 +378,24 @@ const kKLItinerary = TripItinerary(
         location: 'Gombak, KL', duration: '2h', type: 'culture',
         image: 'https://images.unsplash.com/photo-1651607770337-2b3c011c4322?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: 'Iconic Hindu temple — 272 steps to limestone caves.',
+        lat: 3.2374, lng: 101.6840,
+        city: 'Kuala Lumpur',
       ),
       Activity(
         time: '11:00', title: 'Merdeka Square & Masjid Jamek',
         location: 'City Centre, KL', duration: '1.5h', type: 'culture',
         image: 'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: 'Historic square where Malaysian independence was declared.',
+        lat: 3.1478, lng: 101.6930,
+        city: 'Kuala Lumpur',
       ),
       Activity(
         time: '13:00', title: 'Petaling Street Chinatown',
         location: 'Chinatown, KL', duration: '2h', type: 'shopping',
         image: 'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: 'Vibrant street market with local souvenirs and food.',
+        lat: 3.1446, lng: 101.6985,
+        city: 'Kuala Lumpur',
       ),
     ]),
   ],
@@ -400,18 +428,24 @@ const kPenangItinerary = TripItinerary(
         location: 'George Town, Penang', duration: '2.5h', type: 'culture',
         image: 'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: 'Famous iron rod caricatures & murals by Ernest Zacharevic.',
+        lat: 5.4141, lng: 100.3294,
+        city: 'George Town, Penang',
       ),
       Activity(
         time: '12:00', title: 'Gurney Drive Hawker Centre',
         location: 'Gurney Drive, Penang', duration: '1.5h', type: 'food',
         image: 'https://images.unsplash.com/photo-1750574500723-41b37958116b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: "Penang's most loved Char Koay Teow, Assam Laksa & Cendol.",
+        lat: 5.4367, lng: 100.3135,
+        city: 'George Town, Penang',
       ),
       Activity(
         time: '14:30', title: 'Kek Lok Si Temple',
         location: 'Air Itam, Penang', duration: '2h', type: 'culture',
         image: 'https://images.unsplash.com/photo-1678782915569-c10468c7ff7a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         description: "Southeast Asia's largest Buddhist temple on a hilltop.",
+        lat: 5.3964, lng: 100.2730,
+        city: 'George Town, Penang',
       ),
     ]),
   ],
