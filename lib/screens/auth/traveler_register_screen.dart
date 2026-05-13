@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
-import '../../services/auth_error_messages.dart';
 import '../../services/auth_service.dart';
 import '../traveler/traveler_home_screen.dart';
 import 'login_screen.dart';
@@ -105,8 +105,16 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
           );
         }
       }
+    } on FirebaseAuthException catch (e) {
+      String message = 'Registration failed';
+      if (e.code == 'email-already-in-use') {
+        message = 'Email already in use';
+      } else if (e.code == 'weak-password') {
+        message = 'Weak password';
+      }
+      if (mounted) _showSnackBar(message);
     } catch (e) {
-      if (mounted) _showSnackBar(authErrorMessage(e));
+      if (mounted) _showSnackBar('Error: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -190,7 +198,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                initialValue: _selectedNationality,
+                value: _selectedNationality,
                 onChanged: (value) {
                   setState(() => _selectedNationality = value!);
                 },
@@ -211,7 +219,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                initialValue: _selectedDiet,
+                value: _selectedDiet,
                 onChanged: (value) {
                   setState(() => _selectedDiet = value!);
                 },

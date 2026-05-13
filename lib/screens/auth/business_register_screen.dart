@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
-import '../../services/auth_error_messages.dart';
 import '../../services/auth_service.dart';
 import '../business/business_dashboard_screen.dart';
 import 'login_screen.dart';
@@ -106,8 +106,16 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
           );
         }
       }
+    } on FirebaseAuthException catch (e) {
+      String message = 'Registration failed';
+      if (e.code == 'email-already-in-use') {
+        message = 'Email already in use';
+      } else if (e.code == 'weak-password') {
+        message = 'Weak password';
+      }
+      if (mounted) _showSnackBar(message);
     } catch (e) {
-      if (mounted) _showSnackBar(authErrorMessage(e));
+      if (mounted) _showSnackBar('Error: $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -165,7 +173,7 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                initialValue: _selectedBusinessType,
+                value: _selectedBusinessType,
                 onChanged: (value) {
                   setState(() => _selectedBusinessType = value!);
                 },
@@ -186,7 +194,7 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                initialValue: _selectedState,
+                value: _selectedState,
                 onChanged: (value) {
                   setState(() => _selectedState = value!);
                 },
