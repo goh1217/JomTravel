@@ -6,6 +6,7 @@ import 'itinerary_screen.dart';
 import '../../widgets/places_autocomplete_field.dart';
 import '../../services/gemini_trip_service.dart';
 import '../../models/app_user.dart';
+import '../../services/places_service.dart';
 
 class PlanTripScreen extends StatefulWidget {
   const PlanTripScreen({super.key});
@@ -23,8 +24,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // trip data
   String _origin = '';
   String _destination = '';
-  String _stateId = 'kuala-lumpur'; // Default
-  String _stateName = 'Kuala Lumpur'; // Default
   DateTime? _startDate;
   DateTime? _endDate;
   int _travelers = 1;
@@ -74,30 +73,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
-  void _updateDestination(String dest) {
-    _destination = dest;
-    final lower = dest.toLowerCase();
-    if (lower.contains('penang') || lower.contains('george town') || lower.contains('butterworth')) {
-      _stateId = 'penang';
-      _stateName = 'Penang';
-    } else if (lower.contains('langkawi') || lower.contains('kedah') || lower.contains('alor setar')) {
-      _stateId = 'kedah';
-      _stateName = 'Kedah';
-    } else if (lower.contains('melaka') || lower.contains('malacca')) {
-      _stateId = 'melaka';
-      _stateName = 'Melaka';
-    } else if (lower.contains('cameron highlands') || lower.contains('pahang') || lower.contains('kuantan')) {
-      _stateId = 'pahang';
-      _stateName = 'Pahang';
-    } else if (lower.contains('sabah') || lower.contains('kota kinabalu') || lower.contains('sandakan')) {
-      _stateId = 'sabah';
-      _stateName = 'Sabah';
-    } else {
-      _stateId = 'kuala-lumpur';
-      _stateName = 'Kuala Lumpur';
-    }
-  }
-
   Future<void> _next() async {
     if (_step < _totalSteps) {
       setState(() => _step++);
@@ -141,16 +116,100 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           'interests': _interests,
           'budget': _budget,
           'pace': _pace,
-          'stateMapped': _stateId,
           'generatedPlan': generatedPlan,
           'createdAt': FieldValue.serverTimestamp(),
         });
 
         if (!mounted) return;
-        final startDisplayStr = _startDate != null
-            ? '${_startDate!.day} ${_monthAbbr(_startDate!.month)}'
-            : '';
-        final itinerary = getItineraryForState(_stateId, startDisplayStr);
+        
+        // Parse Gemini JSON to TripItinerary
+        final tripSummary = generatedPlan['tripSummary'] ?? {};
+        final dailyItinerary = generatedPlan['dailyItinerary'] as List<dynamic>? ?? [];
+        final requiredDocs = generatedPlan['requiredDocuments'] as List<dynamic>? ?? [];
+        final packingList = generatedPlan['packingList'] as List<dynamic>? ?? [];
+        
+        // Fetch destination photo
+        String tripImage = 'https://images.unsplash.com/photo-1596422846543-74c6ca7ca3d2?auto=format&fit=crop&q=80&w=800';
+        try {
+          final placesSvc = PlacesService();
+          final placeInfo = await placesSvc.getPlaceInfo(_destination, '');
+          if (placeInfo != null && placeInfo.photoNames.isNotEmpty) {
+            tripImage = placesSvc.photoUrl(placeInfo.photoNames.first, maxWidth: 800);
+          }
+        } catch (e) {
+          debugPrint('Failed to load place photo: $e');
+        }
+        
+        List<String> clothing = [];
+        List<String> essentials = [];
+        for (final p in packingList) {
+          final cat = (p['category'] as String?)?.toLowerCase() ?? '';
+          final items = List<String>.from(p['items'] ?? []);
+          if (cat.contains('cloth')) {
+            clothing.addAll(items);
+          } else {
+            essentials.addAll(items);
+          }
+        }
+
+        final parsedDays = <DayPlan>[];
+        final placesSvc = PlacesService();
+
+        for (final d in dailyItinerary) {
+          final dayNum = d['day'] as int? ?? 1;
+          final activities = d['activities'] as List<dynamic>? ?? [];
+          final parsedActs = <Activity>[];
+          
+          for (final a in activities) {
+            final name = a['name']?.toString() ?? '';
+            String actImage = 'https://images.unsplash.com/photo-1596422846543-74c6ca7ca3d2?auto=format&fit=crop&q=80&w=800';
+            try {
+              final placeInfo = await placesSvc.getPlaceInfo(name, _destination);
+              if (placeInfo != null && placeInfo.photoNames.isNotEmpty) {
+                actImage = placesSvc.photoUrl(placeInfo.photoNames.first, maxWidth: 400);
+              }
+            } catch (e) {
+              debugPrint('Failed to load activity photo for $name: $e');
+            }
+            parsedActs.add(Activity(
+              time: a['time']?.toString() ?? '',
+              title: name,
+              location: a['location']?.toString() ?? '',
+              duration: '1h - 2h',
+              type: 'sightseeing',
+              image: actImage,
+              description: a['description']?.toString() ?? '',
+              city: _destination,
+            ));
+          }
+          
+          parsedDays.add(DayPlan(
+            day: dayNum,
+            date: d['date']?.toString() ?? '',
+            activities: parsedActs,
+          ));
+        }
+
+        final parsedDocs = requiredDocs.map((doc) {
+          return TripDocument(
+            name: doc['name']?.toString() ?? '',
+            verified: false,
+          );
+        }).toList();
+
+        final itinerary = TripItinerary(
+          destination: tripSummary['destination']?.toString() ?? _destination,
+          stateId: 'custom',
+          coverImage: tripImage,
+          weatherTemp: '30°C',
+          weatherCondition: 'Sunny',
+          weatherRain: 20,
+          days: parsedDays,
+          documents: parsedDocs,
+          clothingPacking: clothing,
+          essentialsPacking: essentials,
+        );
+
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => ItineraryScreen(itinerary: itinerary)),
@@ -346,7 +405,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           label: 'Destination',
           hint: 'Where do you want to go?',
           icon: Icons.flight_takeoff,
-          onSelected: (val) => setState(() => _updateDestination(val)),
+          onSelected: (val) => setState(() => _destination = val),
         ),
         const SizedBox(height: 24),
         Row(
@@ -555,8 +614,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       {'value': 'packed', 'emoji': '⚡', 'title': 'Action-Packed', 'desc': '5+ activities/day · maximize every moment'},
     ];
 
-    final transportOpts = getTransportOptions(_budget, _stateId);
-    final stateLabel = _stateName.isEmpty ? 'your state' : _stateName;
+    final transportOpts = getTransportOptions(_budget, 'custom');
+    final stateLabel = _destination.isEmpty ? 'your destination' : _destination;
 
     String transportTip = '';
     if (_budget == 'budget') transportTip = '💡 Great choice! Public transport in Malaysia is affordable and covers major attractions.';
@@ -727,7 +786,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                             color: Color(0xFF1E3A8A))),
                     const SizedBox(height: 4),
                     Text(
-                      'AI will craft a ${_stateName.isEmpty ? 'Malaysia' : _stateName} itinerary with weather-aware scheduling and '
+                      'AI will craft a ${_destination.isEmpty ? 'Malaysia' : _destination} itinerary with weather-aware scheduling and '
                       '${_budget == 'budget' ? 'public transport' : _budget == 'moderate' ? 'Grab & LRT' : 'car rental'} routes.',
                       style: const TextStyle(fontSize: 11, color: kBlue700),
                     ),

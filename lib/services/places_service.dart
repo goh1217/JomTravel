@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -15,7 +16,7 @@ import '../models/place_details.dart';
 class PlacesService {
   static const _baseUrl = 'https://places.googleapis.com/v1/places';
   static const _fieldMask =
-      'displayName,formattedAddress,rating,userRatingCount,'
+      'id,displayName,formattedAddress,location,rating,userRatingCount,'
       'currentOpeningHours,photos';
 
   /// Resolved at compile time from --dart-define; empty string if not set.
@@ -25,12 +26,33 @@ class PlacesService {
   );
 
   final Map<String, String> _placeIdCache = {};
+  final Map<String, List<Map<String, String>>> _autocompleteCache = {};
+  
+  String? _sessionToken;
+  String? _latestAutocompleteQuery;
 
   /// Exposes the resolved API key so photo URLs can be constructed externally.
   static String get apiKey => _apiKey;
 
+  /// Generates a simple session token using timestamp and random number
+  void _ensureSessionToken() {
+    if (_sessionToken == null) {
+      final rand = Random().nextInt(1000000);
+      _sessionToken = '${DateTime.now().millisecondsSinceEpoch}-$rand';
+    }
+  }
+
+  /// Clears the current session token
+  void clearSessionToken() {
+    _sessionToken = null;
+  }
+
   /// Lazily fetches place details for [placeId].
-  /// Returns null on network error or misconfiguration.
+  /// Uses the current session token if available and clears it afterward.
+  Future<PlaceDetails?> getPlaceDetails(String placeId) async {
+    return await fetchPlaceDetails(placeId);
+  }
+
   Future<PlaceDetails?> fetchPlaceDetails(String placeId) async {
     if (_apiKey.isEmpty) {
       debugPrint(
@@ -42,7 +64,10 @@ class PlacesService {
     if (placeId.isEmpty) return null;
 
     try {
-      final uri = Uri.parse('$_baseUrl/$placeId');
+      final uri = Uri.parse('$_baseUrl/$placeId').replace(queryParameters: {
+        if (_sessionToken != null) 'sessionToken': _sessionToken,
+      });
+
       final response = await http.get(
         uri,
         headers: {
@@ -51,17 +76,21 @@ class PlacesService {
         },
       );
 
+      // Clear session token after completing the interaction
+      clearSessionToken();
+
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
         return PlaceDetails.fromJson(json);
       } else {
         debugPrint(
-          '[PlacesService] HTTP ${response.statusCode}: ${response.body}',
+          '[PlacesService] fetchPlaceDetails HTTP ${response.statusCode}: ${response.body}',
         );
         return null;
       }
     } catch (e) {
-      debugPrint('[PlacesService] Exception: $e');
+      debugPrint('[PlacesService] fetchPlaceDetails Exception: $e');
+      clearSessionToken();
       return null;
     }
   }
@@ -69,7 +98,9 @@ class PlacesService {
   /// Resolves a Place ID dynamically using Text Search API.
   Future<String?> searchPlaceId(String placeName, String city) async {
     if (_apiKey.isEmpty) return null;
-    if (placeName.isEmpty || city.isEmpty) return null;
+    if (placeName.isEmpty) return null;
+
+    final query = city.isEmpty ? placeName : '$placeName, $city';
 
     try {
       final uri = Uri.parse('https://places.googleapis.com/v1/places:searchText');
@@ -81,7 +112,7 @@ class PlacesService {
           'X-Goog-FieldMask': 'places.id',
         },
         body: jsonEncode({
-          'textQuery': '$placeName, $city',
+          'textQuery': query,
         }),
       );
 
@@ -102,9 +133,22 @@ class PlacesService {
     return null;
   }
 
-  /// Fetches place autocomplete suggestions.
+  /// Fetches place autocomplete suggestions with caching and session tokens.
   Future<List<Map<String, String>>> autocomplete(String query) async {
-    if (_apiKey.isEmpty || query.isEmpty) return [];
+    final trimmedQuery = query.trim();
+    if (_apiKey.isEmpty || trimmedQuery.length < 3) {
+      return [];
+    }
+
+    final normalizedQuery = trimmedQuery.toLowerCase();
+    
+    // Check cache
+    if (_autocompleteCache.containsKey(normalizedQuery)) {
+      return _autocompleteCache[normalizedQuery]!;
+    }
+
+    _ensureSessionToken();
+    _latestAutocompleteQuery = normalizedQuery;
 
     try {
       final uri = Uri.parse('https://places.googleapis.com/v1/places:autocomplete');
@@ -115,21 +159,31 @@ class PlacesService {
           'X-Goog-Api-Key': _apiKey,
         },
         body: jsonEncode({
-          'input': query,
+          'input': trimmedQuery,
+          'sessionToken': _sessionToken,
         }),
       );
+
+      // Guard against stale responses
+      if (_latestAutocompleteQuery != normalizedQuery) {
+        return [];
+      }
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final suggestions = data['suggestions'] as List<dynamic>?;
         if (suggestions != null) {
-          return suggestions.map((s) {
+          final results = suggestions.map((s) {
             final placePrediction = s['placePrediction'];
             return {
               'placeId': placePrediction['placeId'] as String? ?? '',
               'description': placePrediction['text']['text'] as String? ?? '',
             };
           }).toList();
+          
+          // Store in cache
+          _autocompleteCache[normalizedQuery] = results;
+          return results;
         }
       } else {
         debugPrint(
@@ -162,9 +216,6 @@ class PlacesService {
   }
 
   /// Builds the media URL for a Places API photo resource name.
-  ///
-  /// [photoName] is the string returned in the `photos[].name` field, e.g.
-  /// "places/{placeId}/photos/{photoRef}"
   String photoUrl(String photoName, {int maxWidth = 800}) {
     return 'https://places.googleapis.com/v1/$photoName/media'
         '?maxWidthPx=$maxWidth&key=$_apiKey';

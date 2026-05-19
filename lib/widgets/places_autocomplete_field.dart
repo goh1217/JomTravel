@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/places_service.dart';
 
@@ -21,6 +22,13 @@ class PlacesAutocompleteField extends StatefulWidget {
 
 class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
   final _placesService = PlacesService();
+  Timer? _debounceTimer;
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,14 +47,34 @@ class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
         const SizedBox(height: 6),
         Autocomplete<Map<String, String>>(
           optionsBuilder: (TextEditingValue textEditingValue) async {
-            if (textEditingValue.text.isEmpty) {
+            final text = textEditingValue.text.trim();
+            if (text.length < 3) {
               return const Iterable<Map<String, String>>.empty();
             }
-            return await _placesService.autocomplete(textEditingValue.text);
+
+            // Debounce logic
+            if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
+            
+            final completer = Completer<Iterable<Map<String, String>>>();
+            
+            _debounceTimer = Timer(const Duration(milliseconds: 300), () async {
+              final results = await _placesService.autocomplete(text);
+              completer.complete(results);
+            });
+
+            return completer.future;
           },
           displayStringForOption: (option) => option['description'] ?? '',
-          onSelected: (option) {
-            widget.onSelected(option['description'] ?? '');
+          onSelected: (option) async {
+            final desc = option['description'] ?? '';
+            final placeId = option['placeId'] ?? '';
+            
+            widget.onSelected(desc);
+            
+            // Fetch place details to finalize session token lifecycle
+            if (placeId.isNotEmpty) {
+               await _placesService.getPlaceDetails(placeId);
+            }
           },
           fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
             return TextFormField(
