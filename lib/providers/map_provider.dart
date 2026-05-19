@@ -38,6 +38,7 @@ class MapProvider extends ChangeNotifier {
     _placeDetails = null;
     _error = null;
     _isLoadingDetails = false;
+    _nearbyPlaces.clear(); // Clear nearby places when switching days
     notifyListeners();
   }
 
@@ -55,7 +56,12 @@ class MapProvider extends ChangeNotifier {
     _isLoadingDetails = true;
     notifyListeners();
 
-    if (activity.city != null && activity.city!.isNotEmpty) {
+    if (activity.placeId != null && activity.placeId!.isNotEmpty) {
+      _placeDetails = await _placesService.fetchPlaceDetails(activity.placeId!);
+      if (_placeDetails == null) {
+        _error = 'Could not load place details';
+      }
+    } else if (activity.city != null && activity.city!.isNotEmpty) {
       _placeDetails = await _placesService.getPlaceInfo(
         activity.title,
         activity.city!,
@@ -77,6 +83,35 @@ class MapProvider extends ChangeNotifier {
     _placeDetails = null;
     _error = null;
     _isLoadingDetails = false;
+    notifyListeners();
+  }
+
+  // ── Nearby Search ────────────────────────────────────────────────────────
+  
+  List<Activity> _nearbyPlaces = [];
+  bool _isSearchingNearby = false;
+
+  List<Activity> get nearbyPlaces => _nearbyPlaces;
+  bool get isSearchingNearby => _isSearchingNearby;
+
+  Future<void> searchNearby(double lat, double lng) async {
+    _isSearchingNearby = true;
+    _nearbyPlaces.clear();
+    notifyListeners();
+
+    try {
+      final results = await _placesService.searchNearbyPlaces(lat, lng);
+      if (results != null) {
+        _nearbyPlaces = results;
+      }
+    } finally {
+      _isSearchingNearby = false;
+      notifyListeners();
+    }
+  }
+
+  void clearNearbyPlaces() {
+    _nearbyPlaces.clear();
     notifyListeners();
   }
 }

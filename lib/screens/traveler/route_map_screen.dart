@@ -51,6 +51,10 @@ class _RouteMapViewState extends State<_RouteMapView> {
   final Map<String, BitmapDescriptor> _markerIcons = {};
   bool _iconsReady = false;
 
+  /// Guard flag: set true when a marker is tapped so the map's onTap
+  /// (which also fires) does not trigger a nearby search.
+  bool _markerTapped = false;
+
   @override
   void initState() {
     super.initState();
@@ -186,12 +190,36 @@ class _RouteMapViewState extends State<_RouteMapView> {
             icon: _markerIcons[key] ?? BitmapDescriptor.defaultMarker,
             zIndex: i.toDouble(),
             onTap: () {
+              _markerTapped = true;
               context.read<MapProvider>().selectPlace(a);
               _showPlaceSheet(context, provider, a);
             },
           ),
         );
       }
+    }
+
+    // Build markers for nearby places
+    final nearbyPlaces = provider.nearbyPlaces;
+    for (int i = 0; i < nearbyPlaces.length; i++) {
+      final a = nearbyPlaces[i];
+      if (a.lat == null || a.lng == null) continue;
+      final key = 'nearby-$i';
+      markers.add(
+        Marker(
+          markerId: MarkerId(key),
+          position: LatLng(a.lat!, a.lng!),
+          // Use a default marker with a distinct color (e.g., hueCyan or hueMagenta)
+          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueCyan),
+          alpha: 0.8,
+          zIndex: -1.0, // render behind main markers
+          onTap: () {
+              _markerTapped = true;
+              context.read<MapProvider>().selectPlace(a);
+              _showPlaceSheet(context, provider, a);
+            },
+        ),
+      );
     }
 
     // Initial camera target
@@ -224,7 +252,25 @@ class _RouteMapViewState extends State<_RouteMapView> {
                 () => _fitBounds(activities),
               );
             },
-            onTap: (_) => context.read<MapProvider>().clearSelection(),
+            onTap: (latLng) {
+              // Guard: marker taps also fire map's onTap — ignore those.
+              if (_markerTapped) {
+                _markerTapped = false;
+                return;
+              }
+              final prov = context.read<MapProvider>();
+              if (prov.hasSelection) {
+                prov.clearSelection();
+              } else {
+                prov.searchNearby(latLng.latitude, latLng.longitude);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Searching nearby places… tap a cyan marker to view details'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              }
+            },
           ),
 
           // ── Back button ──
@@ -305,6 +351,37 @@ class _RouteMapViewState extends State<_RouteMapView> {
               ),
             ),
           ),
+          // ── Searching nearby indicator ──
+          if (provider.isSearchingNearby)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 12),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                            color: Color(0x22000000),
+                            blurRadius: 6,
+                            offset: Offset(0, 2)),
+                      ],
+                    ),
+                    child: const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: kBlue600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

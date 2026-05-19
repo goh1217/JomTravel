@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/malaysia_data.dart';
 import '../models/place_details.dart';
 
 /// Calls the Places API (New) REST endpoint to fetch rich place details.
@@ -18,11 +20,8 @@ class PlacesService {
       'displayName,formattedAddress,rating,userRatingCount,'
       'currentOpeningHours,photos';
 
-  /// Resolved at compile time from --dart-define; empty string if not set.
-  static const _apiKey = String.fromEnvironment(
-    'GOOGLE_MAPS_API_KEY',
-    defaultValue: '',
-  );
+  /// Read at runtime from .env
+  static String get _apiKey => dotenv.env['GOOGLE_MAPS_API_KEY'] ?? '';
 
   final Map<String, String> _placeIdCache = {};
 
@@ -128,5 +127,83 @@ class PlacesService {
   String photoUrl(String photoName, {int maxWidth = 800}) {
     return 'https://places.googleapis.com/v1/$photoName/media'
         '?maxWidthPx=$maxWidth&key=$_apiKey';
+  }
+
+  /// Searches for nearby places around a specific coordinate.
+  Future<List<Activity>?> searchNearbyPlaces(double lat, double lng, {double radius = 1000.0}) async {
+    if (_apiKey.isEmpty) return null;
+
+    try {
+      final uri = Uri.parse('https://places.googleapis.com/v1/places:searchNearby');
+      final response = await http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': _apiKey,
+          'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.primaryType,places.shortFormattedAddress',
+        },
+        body: jsonEncode({
+          'locationRestriction': {
+            'circle': {
+              'center': {
+                'latitude': lat,
+                'longitude': lng
+              },
+              'radius': radius
+            }
+          },
+          // Only return places that are somewhat relevant for travel (optional)
+          // 'includedTypes': ['restaurant', 'tourist_attraction', 'museum', 'park', 'cafe'],
+          'maxResultCount': 10
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final places = data['places'] as List<dynamic>?;
+        
+        if (places == null) return [];
+
+        return places.map((p) {
+          final id = p['id'] as String;
+          final displayName = p['displayName']?['text'] as String? ?? 'Unknown Place';
+          final loc = p['location'] as Map<String, dynamic>?;
+          final address = p['shortFormattedAddress'] as String? ?? '';
+          final primaryType = p['primaryType'] as String? ?? 'sightseeing';
+
+          // Map API primary types to our internal types
+          String type = 'sightseeing';
+          if (primaryType.contains('restaurant') || primaryType.contains('cafe') || primaryType.contains('food')) {
+            type = 'food';
+          } else if (primaryType.contains('shopping') || primaryType.contains('store')) {
+            type = 'shopping';
+          } else if (primaryType.contains('museum') || primaryType.contains('church') || primaryType.contains('hindu_temple') || primaryType.contains('mosque')) {
+            type = 'culture';
+          } else if (primaryType.contains('park')) {
+            type = 'nature';
+          }
+
+          return Activity(
+            time: 'Nearby', // Generic time since it's not scheduled
+            title: displayName,
+            location: address,
+            duration: '1h', // Generic duration
+            type: type,
+            image: '', // Can't fetch photo easily without making more API calls, detail sheet will fetch it
+            description: 'Discovered nearby place.',
+            lat: loc?['latitude'] as double?,
+            lng: loc?['longitude'] as double?,
+            placeId: id,
+          );
+        }).toList();
+      } else {
+        debugPrint(
+          '[PlacesService] searchNearbyPlaces HTTP ${response.statusCode}: ${response.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('[PlacesService] searchNearbyPlaces Exception: $e');
+    }
+    return null;
   }
 }
