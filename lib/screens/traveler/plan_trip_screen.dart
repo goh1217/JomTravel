@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
 import 'itinerary_screen.dart';
 import '../../widgets/places_autocomplete_field.dart';
+import '../../services/gemini_trip_service.dart';
+import '../../models/app_user.dart';
 
 class PlanTripScreen extends StatefulWidget {
   const PlanTripScreen({super.key});
@@ -103,6 +105,31 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       setState(() => _isSaving = true);
       try {
         final userId = FirebaseAuth.instance.currentUser?.uid ?? 'guest';
+        
+        AppUser? userProfile;
+        if (userId != 'guest') {
+          final userDoc = await FirebaseFirestore.instance.collection('users').doc(userId).get();
+          if (userDoc.exists) {
+            userProfile = AppUser.fromFirestore(userDoc);
+          }
+        }
+        
+        final startStr = _startDate != null ? '${_startDate!.year}-${_startDate!.month.toString().padLeft(2, '0')}-${_startDate!.day.toString().padLeft(2, '0')}' : '';
+        final endStr = _endDate != null ? '${_endDate!.year}-${_endDate!.month.toString().padLeft(2, '0')}-${_endDate!.day.toString().padLeft(2, '0')}' : '';
+
+        final generatedPlan = await GeminiTripService.generateTrip(
+          origin: _origin,
+          destination: _destination,
+          startDate: startStr,
+          endDate: endStr,
+          travelers: _travelers,
+          budget: _budget,
+          pace: _pace,
+          dietary: _dietary,
+          interests: _interests,
+          userProfile: userProfile,
+        );
+
         await FirebaseFirestore.instance.collection('trips').add({
           'userId': userId,
           'origin': _origin,
@@ -115,23 +142,32 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           'budget': _budget,
           'pace': _pace,
           'stateMapped': _stateId,
+          'generatedPlan': generatedPlan,
           'createdAt': FieldValue.serverTimestamp(),
         });
+
+        if (!mounted) return;
+        final startDisplayStr = _startDate != null
+            ? '${_startDate!.day} ${_monthAbbr(_startDate!.month)}'
+            : '';
+        final itinerary = getItineraryForState(_stateId, startDisplayStr);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => ItineraryScreen(itinerary: itinerary)),
+        );
       } catch (e) {
         debugPrint('Error saving trip: $e');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to generate plan: ${e.toString()}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       } finally {
         if (mounted) setState(() => _isSaving = false);
       }
-
-      if (!mounted) return;
-      final startStr = _startDate != null
-          ? '${_startDate!.day} ${_monthAbbr(_startDate!.month)}'
-          : '';
-      final itinerary = getItineraryForState(_stateId, startStr);
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => ItineraryScreen(itinerary: itinerary)),
-      );
     }
   }
 
