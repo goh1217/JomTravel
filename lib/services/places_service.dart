@@ -102,6 +102,46 @@ class PlacesService {
     return null;
   }
 
+  /// Fetches place autocomplete suggestions.
+  Future<List<Map<String, String>>> autocomplete(String query) async {
+    if (_apiKey.isEmpty || query.isEmpty) return [];
+
+    try {
+      final uri = Uri.parse('https://places.googleapis.com/v1/places:autocomplete');
+      final response = await http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': _apiKey,
+        },
+        body: jsonEncode({
+          'input': query,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final suggestions = data['suggestions'] as List<dynamic>?;
+        if (suggestions != null) {
+          return suggestions.map((s) {
+            final placePrediction = s['placePrediction'];
+            return {
+              'placeId': placePrediction['placeId'] as String? ?? '',
+              'description': placePrediction['text']['text'] as String? ?? '',
+            };
+          }).toList();
+        }
+      } else {
+        debugPrint(
+          '[PlacesService] autocomplete HTTP ${response.statusCode}: ${response.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('[PlacesService] autocomplete Exception: $e');
+    }
+    return [];
+  }
+
   /// Wraps fetchPlaceDetails by first resolving the placeId via cache or search.
   Future<PlaceDetails?> getPlaceInfo(String placeName, String city) async {
     final cacheKey = '$placeName|$city';

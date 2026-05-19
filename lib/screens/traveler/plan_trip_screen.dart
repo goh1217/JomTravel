@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
 import 'itinerary_screen.dart';
+import '../../widgets/places_autocomplete_field.dart';
 
 class PlanTripScreen extends StatefulWidget {
   const PlanTripScreen({super.key});
@@ -13,9 +16,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   int _step = 1;
   static const _totalSteps = 4;
 
+  bool _isSaving = false;
+
   // trip data
-  String _stateId = '';
-  String _stateName = '';
+  String _origin = '';
+  String _destination = '';
+  String _stateId = 'kuala-lumpur'; // Default
+  String _stateName = 'Kuala Lumpur'; // Default
   DateTime? _startDate;
   DateTime? _endDate;
   int _travelers = 1;
@@ -49,7 +56,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   bool get _canProceed {
     switch (_step) {
       case 1:
-        return _stateId.isNotEmpty && _startDate != null && _endDate != null;
+        return _origin.isNotEmpty &&
+               _destination.isNotEmpty &&
+               _startDate != null &&
+               _endDate != null &&
+               (!_endDate!.isBefore(_startDate!));
       case 2:
         return _travelers > 0;
       case 3:
@@ -61,10 +72,58 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
-  void _next() {
+  void _updateDestination(String dest) {
+    _destination = dest;
+    final lower = dest.toLowerCase();
+    if (lower.contains('penang') || lower.contains('george town') || lower.contains('butterworth')) {
+      _stateId = 'penang';
+      _stateName = 'Penang';
+    } else if (lower.contains('langkawi') || lower.contains('kedah') || lower.contains('alor setar')) {
+      _stateId = 'kedah';
+      _stateName = 'Kedah';
+    } else if (lower.contains('melaka') || lower.contains('malacca')) {
+      _stateId = 'melaka';
+      _stateName = 'Melaka';
+    } else if (lower.contains('cameron highlands') || lower.contains('pahang') || lower.contains('kuantan')) {
+      _stateId = 'pahang';
+      _stateName = 'Pahang';
+    } else if (lower.contains('sabah') || lower.contains('kota kinabalu') || lower.contains('sandakan')) {
+      _stateId = 'sabah';
+      _stateName = 'Sabah';
+    } else {
+      _stateId = 'kuala-lumpur';
+      _stateName = 'Kuala Lumpur';
+    }
+  }
+
+  Future<void> _next() async {
     if (_step < _totalSteps) {
       setState(() => _step++);
     } else {
+      setState(() => _isSaving = true);
+      try {
+        final userId = FirebaseAuth.instance.currentUser?.uid ?? 'guest';
+        await FirebaseFirestore.instance.collection('trips').add({
+          'userId': userId,
+          'origin': _origin,
+          'destination': _destination,
+          'startDate': _startDate?.toIso8601String(),
+          'endDate': _endDate?.toIso8601String(),
+          'travelers': _travelers,
+          'dietary': _dietary,
+          'interests': _interests,
+          'budget': _budget,
+          'pace': _pace,
+          'stateMapped': _stateId,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        debugPrint('Error saving trip: $e');
+      } finally {
+        if (mounted) setState(() => _isSaving = false);
+      }
+
+      if (!mounted) return;
       final startStr = _startDate != null
           ? '${_startDate!.day} ${_monthAbbr(_startDate!.month)}'
           : '';
@@ -84,11 +143,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1];
 
-  Future<void> _pickDate({required bool isStart}) async {
+  Future<void> _pickDateRange() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showDateRangePicker(
       context: context,
-      initialDate: isStart ? (now.add(const Duration(days: 7))) : (_startDate?.add(const Duration(days: 1)) ?? now.add(const Duration(days: 8))),
+      initialDateRange: (_startDate != null && _endDate != null)
+          ? DateTimeRange(start: _startDate!, end: _endDate!)
+          : null,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
       builder: (ctx, child) => Theme(
@@ -100,12 +161,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
     if (picked != null) {
       setState(() {
-        if (isStart) {
-          _startDate = picked;
-          if (_endDate != null && _endDate!.isBefore(picked)) _endDate = null;
-        } else {
-          _endDate = picked;
-        }
+        _startDate = picked.start;
+        _endDate = picked.end;
       });
     }
   }
@@ -242,103 +299,32 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label('Select Malaysian State'),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 240,
-          child: GridView.builder(
-            physics: const ClampingScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 2.6,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-            ),
-            itemCount: kMalaysiaStates.length,
-            itemBuilder: (_, i) {
-              final s = kMalaysiaStates[i];
-              final selected = _stateId == s.id;
-              return GestureDetector(
-                onTap: () => setState(() {
-                  _stateId = s.id;
-                  _stateName = s.name;
-                }),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  decoration: BoxDecoration(
-                    color: selected ? kBlue50 : kSlate50,
-                    border: Border.all(
-                        color: selected ? kBlue600 : kSlate200, width: 2),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  child: Row(
-                    children: [
-                      Text(s.emoji, style: const TextStyle(fontSize: 16)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(s.name,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: selected ? kBlue700 : kSlate700)),
-                            Text(s.highlight,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontSize: 9, color: kSlate400)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
+        PlacesAutocompleteField(
+          label: 'Origin',
+          hint: 'Where are you starting from?',
+          icon: Icons.my_location,
+          onSelected: (val) => setState(() => _origin = val),
         ),
         const SizedBox(height: 16),
+        PlacesAutocompleteField(
+          label: 'Destination',
+          hint: 'Where do you want to go?',
+          icon: Icons.flight_takeoff,
+          onSelected: (val) => setState(() => _updateDestination(val)),
+        ),
+        const SizedBox(height: 24),
         Row(
           children: [
-            Expanded(child: _datePicker('Start Date', _startDate, () => _pickDate(isStart: true))),
+            Expanded(child: _datePicker('Start Date', _startDate, _pickDateRange)),
             const SizedBox(width: 12),
-            Expanded(child: _datePicker('End Date', _endDate, () => _pickDate(isStart: false))),
+            Expanded(child: _datePicker('End Date', _endDate, _pickDateRange)),
           ],
         ),
-        if (_stateId.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(
-              color: kBlue50,
-              border: Border.all(color: kBlue200),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Text(kMalaysiaStates.firstWhere((s) => s.id == _stateId).emoji,
-                    style: const TextStyle(fontSize: 20)),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_stateName,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1E40AF))),
-                    Text(
-                      kMalaysiaStates.firstWhere((s) => s.id == _stateId).highlight,
-                      style: const TextStyle(fontSize: 10, color: kBlue600),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        if (_endDate != null && _startDate != null && _endDate!.isBefore(_startDate!)) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'End date must be after start date',
+            style: TextStyle(fontSize: 12, color: Colors.red),
           ),
         ],
       ],
@@ -732,8 +718,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           style: TextButton.styleFrom(foregroundColor: kSlate500),
         ),
         ElevatedButton.icon(
-          onPressed: _canProceed ? _next : null,
-          icon: Text(_step == _totalSteps ? 'Generate' : 'Next'),
+          onPressed: (_canProceed && !_isSaving) ? _next : null,
+          icon: _isSaving 
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : Text(_step == _totalSteps ? 'Generate' : 'Next'),
           label: const Icon(Icons.arrow_forward, size: 16),
           style: ElevatedButton.styleFrom(
             backgroundColor: _canProceed ? _grad[0] : kSlate200,
