@@ -220,6 +220,40 @@ class PlacesService {
         '?maxWidthPx=$maxWidth&key=$_apiKey';
   }
 
+  /// Fetches polyline for a list of activities using Directions API
+  Future<String?> getDirectionsPolyline(List<Activity> activities) async {
+    final coords = activities
+        .where((a) => a.lat != null && a.lng != null)
+        .toList();
+    if (coords.length < 2) return null;
+    if (_apiKey.isEmpty) return null;
+
+    final origin = '${coords.first.lat},${coords.first.lng}';
+    final dest = '${coords.last.lat},${coords.last.lng}';
+    final waypoints = coords.sublist(1, coords.length - 1)
+        .map((a) => '${a.lat},${a.lng}')
+        .join('|');
+
+    final url = 'https://maps.googleapis.com/maps/api/directions/json?'
+        'origin=$origin&destination=$dest'
+        '${waypoints.isNotEmpty ? '&waypoints=$waypoints' : ''}'
+        '&key=$_apiKey';
+
+    try {
+      final response = await http.get(Uri.parse(url));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final routes = data['routes'] as List<dynamic>?;
+        if (routes != null && routes.isNotEmpty) {
+          return routes.first['overview_polyline']['points'] as String?;
+        }
+      }
+    } catch (e) {
+      debugPrint('[PlacesService] getDirectionsPolyline Exception: $e');
+    }
+    return null;
+  }
+
   /// Searches for nearby places around a specific coordinate.
   Future<List<Activity>?> searchNearbyPlaces(double lat, double lng, {double radius = 1000.0}) async {
     if (_apiKey.isEmpty) return null;

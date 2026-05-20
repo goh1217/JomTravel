@@ -59,6 +59,43 @@ class _RouteMapViewState extends State<_RouteMapView> {
   void initState() {
     super.initState();
     _generateIcons();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = context.read<MapProvider>();
+      final days = widget.itinerary.days;
+      final acts = days[provider.selectedDayIndex.clamp(0, days.length - 1)].activities;
+      provider.loadPolyline(acts);
+    });
+  }
+
+  List<LatLng> _decodePolyline(String encoded) {
+    List<LatLng> polyline = [];
+    int index = 0, len = encoded.length;
+    int lat = 0, lng = 0;
+
+    while (index < len) {
+      int b, shift = 0, result = 0;
+      do {
+        b = encoded.codeUnitAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      int dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+      lat += dlat;
+
+      shift = 0;
+      result = 0;
+      do {
+        b = encoded.codeUnitAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      int dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+      lng += dlng;
+
+      polyline.add(LatLng((lat / 1E5).toDouble(), (lng / 1E5).toDouble()));
+    }
+
+    return polyline;
   }
 
   // ── Icon generation ───────────────────────────────────────────────────────
@@ -222,7 +259,6 @@ class _RouteMapViewState extends State<_RouteMapView> {
       );
     }
 
-    // Initial camera target
     final firstWithCoords = activities.firstWhere(
       (a) => a.lat != null && a.lng != null,
       orElse: () => activities.first,
@@ -230,6 +266,16 @@ class _RouteMapViewState extends State<_RouteMapView> {
     final initialTarget = firstWithCoords.lat != null
         ? LatLng(firstWithCoords.lat!, firstWithCoords.lng!)
         : const LatLng(4.2105, 101.9758); // Malaysia centre
+
+    final Set<Polyline> polylines = {};
+    if (provider.dayPolyline != null) {
+      polylines.add(Polyline(
+        polylineId: const PolylineId('route'),
+        color: kBlue600,
+        width: 4,
+        points: _decodePolyline(provider.dayPolyline!),
+      ));
+    }
 
     return Scaffold(
       body: Stack(
@@ -241,6 +287,7 @@ class _RouteMapViewState extends State<_RouteMapView> {
               zoom: 13,
             ),
             markers: markers,
+            polylines: polylines,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
             mapToolbarEnabled: false,
@@ -305,12 +352,12 @@ class _RouteMapViewState extends State<_RouteMapView> {
                     days: days,
                     selectedIndex: dayIndex,
                     onDaySelected: (i) {
+                      final acts = days[i.clamp(0, days.length - 1)].activities;
                       context.read<MapProvider>().selectDay(i);
+                      context.read<MapProvider>().loadPolyline(acts);
                       Future.delayed(
                         const Duration(milliseconds: 100),
-                        () => _fitBounds(
-                          days[i.clamp(0, days.length - 1)].activities,
-                        ),
+                        () => _fitBounds(acts),
                       );
                     },
                   ),

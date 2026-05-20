@@ -39,7 +39,23 @@ class MapProvider extends ChangeNotifier {
     _error = null;
     _isLoadingDetails = false;
     _nearbyPlaces.clear(); // Clear nearby places when switching days
+    _dayPolyline = null;
     notifyListeners();
+  }
+
+  String? _dayPolyline;
+  String? get dayPolyline => _dayPolyline;
+  int _polyReqId = 0;
+
+  Future<void> loadPolyline(List<Activity> activities) async {
+    _dayPolyline = null;
+    final reqId = ++_polyReqId;
+    notifyListeners();
+    final polyline = await _placesService.getDirectionsPolyline(activities);
+    if (polyline != null && reqId == _polyReqId) {
+      _dayPolyline = polyline;
+      notifyListeners();
+    }
   }
 
   /// Tap a marker → lazy-fetch place details from Places API (New).
