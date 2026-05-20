@@ -7,10 +7,12 @@
 
 class TripPlan {
   final String tripName;
+  final String? coverImage;
   final List<TripDay> days;
 
   const TripPlan({
     required this.tripName,
+    this.coverImage,
     required this.days,
   });
 }
