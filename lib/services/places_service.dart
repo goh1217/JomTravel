@@ -19,7 +19,8 @@ class PlacesService {
   static const _baseUrl = 'https://places.googleapis.com/v1/places';
   static const _fieldMask =
       'id,displayName,formattedAddress,location,rating,userRatingCount,'
-      'currentOpeningHours,photos';
+      'currentOpeningHours,regularOpeningHours,photos,editorialSummary,websiteUri,'
+      'nationalPhoneNumber,reviews';
 
   /// Read at runtime from .env
   static String get _apiKey => dotenv.env['GOOGLE_MAPS_API_KEY'] ?? '';
