@@ -163,10 +163,18 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           for (final a in activities) {
             final name = a['name']?.toString() ?? '';
             String actImage = 'https://images.unsplash.com/photo-1596422846543-74c6ca7ca3d2?auto=format&fit=crop&q=80&w=800';
+            double? lat;
+            double? lng;
+            String? placeId;
             try {
               final placeInfo = await placesSvc.getPlaceInfo(name, _destination);
-              if (placeInfo != null && placeInfo.photoNames.isNotEmpty) {
-                actImage = placesSvc.photoUrl(placeInfo.photoNames.first, maxWidth: 400);
+              if (placeInfo != null) {
+                if (placeInfo.photoNames.isNotEmpty) {
+                  actImage = placesSvc.photoUrl(placeInfo.photoNames.first, maxWidth: 400);
+                }
+                lat = placeInfo.lat;
+                lng = placeInfo.lng;
+                placeId = placesSvc.getCachedPlaceId(name, _destination);
               }
             } catch (e) {
               debugPrint('Failed to load activity photo for $name: $e');
@@ -179,6 +187,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               type: 'sightseeing',
               image: actImage,
               description: a['description']?.toString() ?? '',
+              lat: lat,
+              lng: lng,
+              placeId: placeId,
               city: _destination,
             ));
           }

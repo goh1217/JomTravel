@@ -77,6 +77,8 @@ class Activity {
   final double? lng;
   /// The city used to resolve the Place ID at runtime (e.g. "Kuala Lumpur").
   final String? city;
+  /// Explicit Place ID if already known (e.g., from Nearby Search).
+  final String? placeId;
 
   const Activity({
     required this.time,
@@ -92,6 +94,7 @@ class Activity {
     this.lat,
     this.lng,
     this.city,
+    this.placeId,
   });
 
   /// Returns a list of photo URLs to show in detail screens (falls back to
@@ -107,6 +110,7 @@ class Activity {
     String? image,
     String? description,
     String? city,
+    String? placeId,
   }) {
     return Activity(
       time: time ?? this.time,
@@ -122,6 +126,7 @@ class Activity {
       lat: lat,
       lng: lng,
       city: city ?? this.city,
+      placeId: placeId ?? this.placeId,
     );
   }
 }
