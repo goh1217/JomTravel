@@ -292,8 +292,14 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
             children: [
               const Icon(Icons.location_on, size: 13, color: kSlate400),
               const SizedBox(width: 4),
-              Text(a.location,
-                  style: const TextStyle(fontSize: 12, color: kSlate500)),
+              Flexible(
+                child: Text(
+                  a.location,
+                  style: const TextStyle(fontSize: 12, color: kSlate500),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -311,9 +317,13 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
               children: [
                 const Icon(Icons.info_outline, size: 13, color: kAmber500),
                 const SizedBox(width: 4),
-                Text(
-                  widget.error!,
-                  style: const TextStyle(fontSize: 11, color: kAmber700),
+                Flexible(
+                  child: Text(
+                    widget.error!,
+                    style: const TextStyle(fontSize: 11, color: kAmber700),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
