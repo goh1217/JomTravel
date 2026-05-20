@@ -99,12 +99,14 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                       );
                     },
                   ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x66000000), Colors.transparent],
+                  IgnorePointer(
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x66000000), Colors.transparent],
+                        ),
                       ),
                     ),
                   ),
@@ -318,20 +320,34 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                           ],
                           
                           if (_placeDetails?.reviews != null && _placeDetails!.reviews.isNotEmpty) ...[
-                            Row(
-                              children: [
-                                _sectionTitle('Reviews'),
-                                const Spacer(),
-                                Text(
-                                  '${_placeDetails!.userRatingCount ?? 0} reviews',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: kSlate500,
-                                  ),
+                            Theme(
+                              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                              child: ExpansionTile(
+                                tilePadding: EdgeInsets.zero,
+                                childrenPadding: EdgeInsets.zero,
+                                title: Row(
+                                  children: [
+                                    const Text(
+                                      'Reviews',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: kSlate800,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      '${_placeDetails!.userRatingCount ?? 0} reviews',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: kSlate500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                                children: _placeDetails!.reviews.take(5).map((r) => _buildReviewCard(r)).toList(),
+                              ),
                             ),
-                            ..._placeDetails!.reviews.take(5).map((r) => _buildReviewCard(r)),
                             const SizedBox(height: 24),
                           ],
 
