@@ -12,6 +12,8 @@ class PlaceDetails {
   /// Photo resource names, e.g. "places/{id}/photos/{ref}"
   /// Build the URL via [PlacesService.photoUrl].
   final List<String> photoNames;
+  final double? lat;
+  final double? lng;
 
   const PlaceDetails({
     required this.displayName,
@@ -21,6 +23,8 @@ class PlaceDetails {
     this.isOpenNow,
     this.todayHours,
     this.photoNames = const [],
+    this.lat,
+    this.lng,
   });
 
   factory PlaceDetails.fromJson(Map<String, dynamic> json) {
@@ -58,6 +62,10 @@ class PlaceDetails {
             .toList() ??
         [];
 
+    final loc = json['location'] as Map<String, dynamic>?;
+    final lat = loc?['latitude'] as double?;
+    final lng = loc?['longitude'] as double?;
+
     return PlaceDetails(
       displayName: displayName,
       formattedAddress: formattedAddress,
@@ -66,6 +74,8 @@ class PlaceDetails {
       isOpenNow: isOpenNow,
       todayHours: todayHours,
       photoNames: photoNames,
+      lat: lat,
+      lng: lng,
     );
   }
 }
