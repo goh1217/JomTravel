@@ -54,7 +54,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     
     _nameController = TextEditingController(text: user?.name ?? '');
     _selectedNationality = user?.nationality ?? 'Malaysian';
-    _selectedDiet = user?.dietaryPreference ?? 'None';
+    final rawDiet = user?.dietaryPreference ?? 'None';
+    _selectedDiet = rawDiet == 'No Restrictions' ? 'None' : (_dietaryPreferences.contains(rawDiet) ? rawDiet : 'None');
   }
 
   Future<void> _handleSave() async {
@@ -166,12 +167,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
               // Nationality Dropdown
               DropdownButtonFormField<String>(
-                initialValue: _selectedNationality,
+                initialValue: _nationalities.contains(_selectedNationality) ? _selectedNationality : 'Malaysian',
                 onChanged: (value) {
                   setState(() => _selectedNationality = value!);
                 },
                 items: _nationalities
-                    .map((nat) => DropdownMenuItem(
+                    .map((nat) => DropdownMenuItem<String>(
                           value: nat,
                           child: Text(nat),
                         ))
@@ -188,12 +189,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
               // Dietary Preference Dropdown
               DropdownButtonFormField<String>(
-                initialValue: _selectedDiet,
+                initialValue: _dietaryPreferences.contains(_selectedDiet) ? _selectedDiet : 'None',
                 onChanged: (value) {
                   setState(() => _selectedDiet = value!);
                 },
                 items: _dietaryPreferences
-                    .map((diet) => DropdownMenuItem(
+                    .map((diet) => DropdownMenuItem<String>(
                           value: diet,
                           child: Text(diet),
                         ))

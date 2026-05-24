@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
 import '../../services/auth_service.dart';
+import '../../utils/trip_rebuild.dart';
 import '../auth/login_screen.dart';
+import 'itinerary_screen.dart' hide kSlate300;
+import 'my_trips_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -31,7 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     'Vietnamese', 'Bangladeshi', 'Pakistani', 'Arab', 'French', 'German', 'Other',
   ];
 
-  static const _dietOptions = ['Halal', 'Vegetarian', 'Vegan', 'Gluten-Free', 'No Restrictions'];
+  static const _dietOptions = ['Halal', 'Vegetarian', 'Vegan', 'Gluten-Free', 'None'];
 
   static const _interestOptions = [
     {'label': 'Nature', 'emoji': '🌿'},
@@ -44,20 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     {'label': 'Relaxation', 'emoji': '🧘'},
   ];
 
-  static const _travelHistory = [
-    {'dest': 'Penang, Malaysia', 'date': 'Feb 2026', 'rating': 5,
-      'img': 'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=200',
-      'transport': '🚗 Grab'},
-    {'dest': 'Langkawi, Kedah', 'date': 'Nov 2025', 'rating': 5,
-      'img': 'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=200',
-      'transport': '🚙 Rent-a-Car'},
-    {'dest': 'Melaka, Malaysia', 'date': 'Aug 2025', 'rating': 4,
-      'img': 'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=200',
-      'transport': '🚗 Grab'},
-    {'dest': 'Cameron Highlands', 'date': 'Apr 2025', 'rating': 5,
-      'img': 'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=200',
-      'transport': '🚙 Rent-a-Car'},
-  ];
+
 
   @override
   void initState() {
@@ -66,7 +58,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _nameCtrl = TextEditingController(text: user?.name ?? '');
     _hometownCtrl = TextEditingController(text: 'Kuala Lumpur');
     _selectedNationality = user?.nationality ?? 'Malaysian';
-    _selectedDiet = user?.dietaryPreference ?? 'Halal';
+    final rawDiet = user?.dietaryPreference ?? 'None';
+    _selectedDiet = rawDiet == 'No Restrictions' ? 'None' : (_dietOptions.contains(rawDiet) ? rawDiet : 'None');
   }
 
   @override
@@ -350,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           Text(s['emoji']!,
                               style: const TextStyle(fontSize: 12)),
-                          const SizedBox(width: 4),
+                    const SizedBox(width: 4),
                           Text(s['name']!,
                               style: const TextStyle(
                                   fontSize: 10,
@@ -369,82 +362,190 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // ── Travel history ─────────────────────────────────────────────────────────
+  // ── Travel history ──────────────────────────────────────────────────
 
   Widget _buildTravelHistory() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.history, color: kBlue600, size: 16),
-              SizedBox(width: 8),
-              Text('Recent Malaysia Trips',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: kSlate800)),
+              const Icon(Icons.history, color: kBlue600, size: 16),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('Recent Malaysia Trips',
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: kSlate800)),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const MyTripsScreen())),
+                child: const Text('See All',
+                    style: TextStyle(
+                        color: kBlue600,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+              ),
             ],
           ),
           const SizedBox(height: 10),
-          ..._travelHistory.map((trip) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Image.network(
-                          trip['img'] as String,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              Container(color: kSlate200),
-                        ),
-                      ),
+          if (uid == null)
+            const Text('Sign in to view your trips',
+                style: TextStyle(fontSize: 12, color: kSlate400))
+          else
+            StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('trips')
+                  .where('userId', isEqualTo: uid)
+                  .snapshots(),
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                      child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ));
+                }
+                final docs = snap.data?.docs ?? [];
+                if (docs.isEmpty) {
+                  return GestureDetector(
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const MyTripsScreen())),
+                    child: const Text(
+                      'No trips yet. Tap to plan your first!',
+                      style: TextStyle(fontSize: 12, color: kSlate400),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(trip['dest'] as String,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: kSlate700)),
-                          Row(
-                            children: [
-                              Text(trip['date'] as String,
-                                  style: const TextStyle(
-                                      fontSize: 11, color: kSlate400)),
-                              const SizedBox(width: 8),
-                              Text(trip['transport'] as String,
-                                  style: const TextStyle(
-                                      fontSize: 10, color: kSlate400)),
-                            ],
+                  );
+                }
+                // Sort by createdAt descending in memory
+                final sortedDocs = List<QueryDocumentSnapshot>.from(docs)
+                  ..sort((a, b) {
+                    final aTime = (a.data() as Map<String, dynamic>)['createdAt'] as Timestamp?;
+                    final bTime = (b.data() as Map<String, dynamic>)['createdAt'] as Timestamp?;
+                    if (aTime == null && bTime == null) return 0;
+                    if (aTime == null) return 1;
+                    if (bTime == null) return -1;
+                    return bTime.compareTo(aTime);
+                  });
+                final limitedDocs = sortedDocs.take(4).toList();
+                return Column(
+                  children: limitedDocs.map((d) {
+                    final info = TripCardInfo.fromFirestore(
+                        d.id, d.data() as Map<String, dynamic>);
+                    return GestureDetector(
+                      onTap: () async {
+                        showDialog(
+                          context: context,
+                          barrierDismissible: false,
+                          builder: (_) => const Center(
+                            child: Card(
+                              child: Padding(
+                                padding: EdgeInsets.all(20),
+                                child: CircularProgressIndicator(),
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
-                    Row(
-                      children: List.generate(
-                        5,
-                        (i) => Icon(
-                          Icons.star,
-                          size: 11,
-                          color: i < (trip['rating'] as int)
-                              ? const Color(0xFFFBBF24)
-                              : kSlate200,
+                        );
+                        try {
+                          final itinerary =
+                              await rebuildItineraryFromFirestore(
+                                  info.rawDoc,
+                                  fetchPhotos: true);
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => ItineraryScreen(
+                                      itinerary: itinerary)),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                  content:
+                                      Text('Failed to load trip: $e')),
+                            );
+                          }
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Image.network(
+                                  info.coverImageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      Container(color: kSlate200),
+                                  loadingBuilder: (_, child, p) =>
+                                      p == null
+                                          ? child
+                                          : Container(color: kSlate100),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(info.destination,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: kSlate700)),
+                                  Text(
+                                      '${info.startDate} – ${info.endDate}  •  ${info.travelers} pax',
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: kSlate400)),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: kGreen50,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${info.durationDays}d',
+                                style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: kGreen700),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.chevron_right,
+                                size: 14, color: kSlate300),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              )),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
         ],
       ),
     );
@@ -787,10 +888,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required List<T> items,
     required ValueChanged<T?> onChanged,
   }) {
+    final List<T> uniqueItems = items.toSet().toList();
+    if (uniqueItems.isEmpty) {
+      return const SizedBox();
+    }
+    final T safeValue = uniqueItems.contains(value) ? value : uniqueItems.first;
     return DropdownButtonFormField<T>(
-      value: value,
+      initialValue: safeValue,
       onChanged: onChanged,
-      items: items
+      items: uniqueItems
           .map((e) => DropdownMenuItem<T>(value: e, child: Text('$e')))
           .toList(),
       decoration: InputDecoration(

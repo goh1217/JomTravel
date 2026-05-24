@@ -190,12 +190,12 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                initialValue: _selectedNationality,
+                initialValue: _nationalities.contains(_selectedNationality) ? _selectedNationality : _nationalities.first,
                 onChanged: (value) {
                   setState(() => _selectedNationality = value!);
                 },
                 items: _nationalities
-                    .map((nat) => DropdownMenuItem(
+                    .map((nat) => DropdownMenuItem<String>(
                           value: nat,
                           child: Text(nat),
                         ))
@@ -211,12 +211,12 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                initialValue: _selectedDiet,
+                initialValue: _dietaryPreferences.contains(_selectedDiet) ? _selectedDiet : _dietaryPreferences.first,
                 onChanged: (value) {
                   setState(() => _selectedDiet = value!);
                 },
                 items: _dietaryPreferences
-                    .map((diet) => DropdownMenuItem(
+                    .map((diet) => DropdownMenuItem<String>(
                           value: diet,
                           child: Text(diet),
                         ))
