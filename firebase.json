@@ -1,1 +1,30 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"jomtravel","appId":"1:964815772839:android:d1ebe58ec192915c220f82","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"jomtravel","configurations":{"android":"1:964815772839:android:d1ebe58ec192915c220f82","ios":"1:964815772839:ios:99cbd3da97c3f713220f82","macos":"1:964815772839:ios:99cbd3da97c3f713220f82","web":"1:964815772839:web:f74d2ac28b99298a220f82","windows":"1:964815772839:web:0361fea5554fbcfd220f82"}}}}}}
+{
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(js|css|dart)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "max-age=3600"
+          }
+        ]
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
