@@ -180,31 +180,53 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final heroHeight = math.max(280.0, size.height * 0.42);
+    final media = MediaQuery.of(context);
+    final size = media.size;
+    final isLandscape = media.orientation == Orientation.landscape;
+    final isCompactHeight = size.height < 640;
+
+    // Hero sizing: cap for tablets/desktop, shrink in landscape, keep room
+    // for the form on short viewports.
+    final heroHeight = isLandscape || isCompactHeight
+        ? math.max(220.0, math.min(size.height * 0.36, 320.0))
+        : math.max(260.0, math.min(size.height * 0.42, 420.0));
+
+    // Form card max width (single-column form should never become a banner).
+    const cardMaxWidth = 460.0;
 
     return Scaffold(
       backgroundColor: _cream,
+      // Resize for the on-screen keyboard.
+      resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
           _HeroBackdrop(height: heroHeight),
           SafeArea(
+            // Hero contains its own top-safe padding via MediaQuery,
+            // so disable SafeArea's top to avoid double padding.
+            top: false,
             child: SingleChildScrollView(
               padding: EdgeInsets.zero,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildBrandHeader(heroHeight),
+                  _buildBrandHeader(heroHeight, media.viewPadding.top),
                   Transform.translate(
                     offset: const Offset(0, -36),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: _buildFormCard(),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(maxWidth: cardMaxWidth),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: _buildFormCard(),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
                   _buildFooterMark(),
-                  const SizedBox(height: 24),
+                  SizedBox(height: 24 + media.viewPadding.bottom),
                 ],
               ),
             ),
@@ -214,11 +236,12 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _buildBrandHeader(double heroHeight) {
+  Widget _buildBrandHeader(double heroHeight, double topInset) {
     return SizedBox(
       height: heroHeight,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
+        // Pad past the notch / status bar on every device.
+        padding: EdgeInsets.fromLTRB(24, 20 + topInset, 24, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -256,24 +279,28 @@ class _LoginScreenState extends State<LoginScreen>
             _staggered(
               start: 0.10,
               end: 0.55,
-              child: RichText(
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontFamily: 'serif',
-                    color: _cream,
-                    fontSize: 56,
-                    height: 1.0,
-                    fontWeight: FontWeight.w700,
-                    fontStyle: FontStyle.italic,
-                    letterSpacing: -1.5,
-                  ),
-                  children: [
-                    TextSpan(text: 'Jom, '),
-                    TextSpan(
-                      text: 'jalan.',
-                      style: TextStyle(color: _sun),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: RichText(
+                  text: const TextSpan(
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      color: _cream,
+                      fontSize: 56,
+                      height: 1.0,
+                      fontWeight: FontWeight.w700,
+                      fontStyle: FontStyle.italic,
+                      letterSpacing: -1.5,
                     ),
-                  ],
+                    children: [
+                      TextSpan(text: 'Jom, '),
+                      TextSpan(
+                        text: 'jalan.',
+                        style: TextStyle(color: _sun),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -281,8 +308,8 @@ class _LoginScreenState extends State<LoginScreen>
             _staggered(
               start: 0.18,
               end: 0.62,
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 320),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
                 child: Text(
                   'Plan smarter trips across Malaysia — from KL hawker crawls to Sabah summits.',
                   style: TextStyle(
@@ -294,7 +321,7 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 110),
+            const SizedBox(height: 90),
           ],
         ),
       ),
