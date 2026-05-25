@@ -1,11 +1,13 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../models/app_user.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final GoogleSignIn _googleSignIn = GoogleSignIn();
 
   AppUser? _currentUser;
   AppUser? get currentUser => _currentUser;
@@ -97,6 +99,45 @@ class AuthService extends ChangeNotifier {
 
   Future<void> login(String email, String password) async {
     await _auth.signInWithEmailAndPassword(email: email, password: password);
+  }
+
+  /// Returns the AppUser on success, throws on failure/cancel.
+  Future<AppUser?> signInWithGoogle() async {
+    final googleUser = await _googleSignIn.signIn();
+    if (googleUser == null) return null; // user cancelled
+
+    final googleAuth = await googleUser.authentication;
+    final credential = GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+
+    final userCredential = await _auth.signInWithCredential(credential);
+    final firebaseUser = userCredential.user;
+    if (firebaseUser == null) return null;
+
+    // Check if Firestore doc already exists
+    final doc = await _firestore.collection('users').doc(firebaseUser.uid).get();
+    if (!doc.exists) {
+      // First-time Google sign-in → create traveler profile
+      await _firestore.collection('users').doc(firebaseUser.uid).set({
+        'uid': firebaseUser.uid,
+        'name': firebaseUser.displayName ?? 'Traveler',
+        'email': firebaseUser.email ?? '',
+        'nationality': '',
+        'dietaryPreference': 'None',
+        'role': 'traveler',
+        'isSuspended': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    final appUser = await getCurrentUserProfile(firebaseUser.uid);
+    if (appUser != null) {
+      _currentUser = appUser;
+      notifyListeners();
+    }
+    return appUser;
   }
 
   Future<void> logout() async {
