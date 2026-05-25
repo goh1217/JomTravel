@@ -59,6 +59,14 @@ class TransportOption {
   final Color bgColor;
   final Color textColor;
   final Color borderColor;
+
+  /// Numeric cost range in RM used for budget comparison and sorting.
+  /// `unit` describes the basis (per ride / per trip / per day).
+  final double minCost;
+  final double maxCost;
+  final String unit;
+  final String reason;
+
   const TransportOption({
     required this.icon,
     required this.label,
@@ -66,7 +74,13 @@ class TransportOption {
     required this.bgColor,
     required this.textColor,
     required this.borderColor,
+    this.minCost = 0,
+    this.maxCost = 0,
+    this.unit = '',
+    this.reason = '',
   });
+
+  double get avgCost => (minCost + maxCost) / 2;
 }
 
 class Activity {
@@ -307,6 +321,105 @@ List<TransportOption> getTransportOptions(String budget, String stateId) {
         bgColor: Color(0xFFFAF5FF), textColor: kPurple700, borderColor: Color(0xFFE9D5FF)),
     TransportOption(icon: '⭐', label: 'Grab Premium', detail: 'RM 25–60 / ride',
         bgColor: kAmber50, textColor: kAmber700, borderColor: kAmber200),
+  ];
+}
+
+/// Flat list of every transport mode available in [stateId] with numeric
+/// cost ranges. Used by the budget-aware transport comparison UI so options
+/// can be sorted, badged and color-coded against the user's RM budget.
+List<TransportOption> getAllTransportOptions(String stateId) {
+  final hasLRT = ['kuala-lumpur', 'selangor'].contains(stateId);
+  final hasBRT = ['kuala-lumpur', 'selangor', 'penang'].contains(stateId);
+  final isPenang = stateId == 'penang';
+
+  return [
+    const TransportOption(
+      icon: '🚌',
+      label: 'RapidKL Bus',
+      detail: 'RM 1.00–2.50 / ride',
+      bgColor: kGreen50,
+      textColor: kGreen700,
+      borderColor: kGreen200,
+      minCost: 1.0,
+      maxCost: 2.5,
+      unit: 'per ride',
+      reason: 'Cheapest urban option · Touch \'n Go accepted',
+    ),
+    if (isPenang)
+      const TransportOption(
+        icon: '🚌',
+        label: 'Rapid Penang',
+        detail: 'RM 1.40–2.50 / ride',
+        bgColor: Color(0xFFF0FDFA),
+        textColor: Color(0xFF0F766E),
+        borderColor: Color(0xFF99F6E4),
+        minCost: 1.4,
+        maxCost: 2.5,
+        unit: 'per ride',
+        reason: 'Island-wide coverage at budget fares',
+      ),
+    if (hasLRT)
+      const TransportOption(
+        icon: '🚇',
+        label: 'LRT / MRT',
+        detail: 'RM 1.20–5.00 / trip',
+        bgColor: kBlue50,
+        textColor: kBlue700,
+        borderColor: kBlue200,
+        minCost: 1.2,
+        maxCost: 5.0,
+        unit: 'per trip',
+        reason: 'Fastest way to skip city traffic',
+      ),
+    if (!hasLRT && !hasBRT)
+      const TransportOption(
+        icon: '🚌',
+        label: 'Express Bus',
+        detail: 'RM 3–8 / trip',
+        bgColor: kAmber50,
+        textColor: kAmber700,
+        borderColor: kAmber200,
+        minCost: 3.0,
+        maxCost: 8.0,
+        unit: 'per trip',
+        reason: 'Reaches towns LRT doesn\'t serve',
+      ),
+    const TransportOption(
+      icon: '🚗',
+      label: 'Grab',
+      detail: 'RM 8–25 / ride',
+      bgColor: kAmber50,
+      textColor: kAmber700,
+      borderColor: kAmber200,
+      minCost: 8.0,
+      maxCost: 25.0,
+      unit: 'per ride',
+      reason: 'Door-to-door, no transfers',
+    ),
+    const TransportOption(
+      icon: '⭐',
+      label: 'Grab Premium',
+      detail: 'RM 25–60 / ride',
+      bgColor: Color(0xFFFFF7ED),
+      textColor: kOrange700,
+      borderColor: Color(0xFFFED7AA),
+      minCost: 25.0,
+      maxCost: 60.0,
+      unit: 'per ride',
+      reason: 'Larger / nicer cars for groups & luggage',
+    ),
+    const TransportOption(
+      icon: '🚙',
+      label: 'Rent-a-Car',
+      detail: 'RM 80–200 / day',
+      bgColor: Color(0xFFFAF5FF),
+      textColor: kPurple700,
+      borderColor: Color(0xFFE9D5FF),
+      minCost: 80.0,
+      maxCost: 200.0,
+      unit: 'per day',
+      reason: 'Best for highlands, islands, East Malaysia',
+    ),
   ];
 }
 

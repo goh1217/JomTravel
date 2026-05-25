@@ -25,6 +25,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   final List<bool> _packedClothing = [];
   final List<bool> _packedEssentials = [];
 
+  /// Transport budget (RM) entered by the user on the Transport tab.
+  /// Null means no budget set — colors stay neutral, list still sorts cheapest first.
+  double? _transportBudget;
+  final TextEditingController _transportBudgetCtrl = TextEditingController();
+
   /// Mutable copy of the itinerary's days so the user can add/remove stops.
   late List<_EditableDay> _days;
 
@@ -196,6 +201,12 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         _days[dayIdx].activities.add(result);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _transportBudgetCtrl.dispose();
+    super.dispose();
   }
 
   @override
@@ -758,7 +769,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   // ── Transport tab ──────────────────────────────────────────────────────────
 
   Widget _buildTransportTab() {
-    final opts = getTransportOptions('moderate', _itin.stateId);
+    final opts = getAllTransportOptions(_itin.stateId)
+      ..sort((a, b) => a.avgCost.compareTo(b.avgCost));
     const tips = [
       {'icon': '🚗', 'title': 'Grab', 'color': kGreen50, 'border': kGreen200,
         'tip': 'Malaysia\'s top ride-hailing app. Download the Grab app and add a Malaysian phone number or payment card.'},
@@ -783,7 +795,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     const Text('🚌', style: TextStyle(fontSize: 20)),
                     const SizedBox(width: 8),
                     const Expanded(
-                      child: Text('Transport Guide',
+                      child: Text('Transport Comparison',
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -792,47 +804,19 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                          color: kBlue100, borderRadius: BorderRadius.circular(8)),
-                      child: const Text('moderate',
+                          color: kSlate100, borderRadius: BorderRadius.circular(8)),
+                      child: const Text('cheapest first',
                           style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
-                              color: kBlue700)),
+                              color: kSlate700)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                ...opts.map((o) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                          color: o.bgColor,
-                          border: Border.all(color: o.borderColor),
-                          borderRadius: BorderRadius.circular(12)),
-                      child: Row(
-                        children: [
-                          Text(o.icon, style: const TextStyle(fontSize: 24)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(o.label,
-                                    style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: o.textColor)),
-                                Text(o.detail,
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        color: o.textColor.withAlpha(180))),
-                              ],
-                            ),
-                          ),
-                          Icon(Icons.check_circle, size: 16, color: o.textColor.withAlpha(153)),
-                        ],
-                      ),
-                    )),
+                _buildBudgetInput(),
+                const SizedBox(height: 12),
+                ..._buildRankedTransportRows(opts),
               ],
             ),
           ),
@@ -929,6 +913,188 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildBudgetInput() {
+    final hasBudget = _transportBudget != null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: kSlate50,
+        border: Border.all(color: kSlate200),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Text('💰', style: TextStyle(fontSize: 18)),
+          const SizedBox(width: 8),
+          const Text('Budget',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: kSlate700)),
+          const SizedBox(width: 8),
+          const Text('RM',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: kSlate500)),
+          const SizedBox(width: 4),
+          Expanded(
+            child: TextField(
+              controller: _transportBudgetCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                hintText: 'e.g. 10',
+                hintStyle: TextStyle(fontSize: 12, color: kSlate400),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(vertical: 10),
+              ),
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: kSlate800),
+              onChanged: (value) {
+                final parsed = double.tryParse(value.trim());
+                setState(() {
+                  _transportBudget = (parsed != null && parsed > 0) ? parsed : null;
+                });
+              },
+            ),
+          ),
+          if (hasBudget)
+            GestureDetector(
+              onTap: () {
+                _transportBudgetCtrl.clear();
+                setState(() => _transportBudget = null);
+              },
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.close, size: 16, color: kSlate500),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildRankedTransportRows(List<TransportOption> opts) {
+    final rows = <Widget>[];
+    for (var i = 0; i < opts.length; i++) {
+      final o = opts[i];
+      final budget = _transportBudget;
+      final within = budget != null && o.avgCost <= budget;
+      final over = budget != null && o.avgCost > budget;
+
+      final Color bg;
+      final Color border;
+      final Color text;
+      if (within) {
+        bg = kGreen50;
+        border = kGreen200;
+        text = kGreen700;
+      } else if (over) {
+        bg = kRed50;
+        border = kRed200;
+        text = kRed700;
+      } else {
+        bg = o.bgColor;
+        border = o.borderColor;
+        text = o.textColor;
+      }
+
+      final isBestValue = i == 0;
+      final avgStr = o.avgCost.toStringAsFixed(o.avgCost >= 10 ? 0 : 2);
+
+      rows.add(Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: bg,
+            border: Border.all(color: border, width: isBestValue ? 1.5 : 1),
+            borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(o.icon, style: const TextStyle(fontSize: 24)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(o.label,
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: text)),
+                          ),
+                          if (isBestValue) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: kAmber500,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text('⭐ BEST VALUE',
+                                  style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.4,
+                                      color: Colors.white)),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text('${o.detail} · avg RM $avgStr',
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: text.withAlpha(190))),
+                      if (o.reason.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(o.reason,
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontStyle: FontStyle.italic,
+                                color: text.withAlpha(170))),
+                      ],
+                    ],
+                  ),
+                ),
+                if (budget != null)
+                  Icon(
+                    within ? Icons.check_circle : Icons.error_outline,
+                    size: 18,
+                    color: within ? kGreen600 : kRed600,
+                  ),
+              ],
+            ),
+            if (budget != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                within
+                    ? 'Within your RM ${budget.toStringAsFixed(budget >= 10 ? 0 : 2)} ${o.unit} budget'
+                    : 'Over budget by RM ${(o.avgCost - budget).toStringAsFixed(2)} ${o.unit}',
+                style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: within ? kGreen700 : kRed700),
+              ),
+            ],
+          ],
+        ),
+      ));
+    }
+    return rows;
   }
 
   // ── Docs tab ───────────────────────────────────────────────────────────────
