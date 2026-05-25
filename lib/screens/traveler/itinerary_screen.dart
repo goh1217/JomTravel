@@ -8,6 +8,8 @@ import 'route_map_screen.dart';
 import 'attraction_selection_screen.dart';
 import '../../widgets/places_autocomplete_field.dart';
 import '../../services/places_service.dart';
+import 'packing_list_screen.dart';
+import 'packing_rules.dart';
 
 class ItineraryScreen extends StatefulWidget {
   final TripItinerary itinerary;
@@ -1051,126 +1053,50 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   }
 
   // ── Packing tab ────────────────────────────────────────────────────────────
+  // Replaced with rule-based PackingListScreen (Tasks 1–5)
 
   Widget _buildPackingTab() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          _packingSection(
-            icon: Icons.checkroom,
-            iconColor: kPurple500,
-            title: 'Clothing',
-            items: _itin.clothingPacking,
-            checked: _packedClothing,
-            onToggle: (i) => setState(() => _packedClothing[i] = !_packedClothing[i]),
-          ),
-          const SizedBox(height: 12),
-          _packingSection(
-            icon: Icons.luggage,
-            iconColor: kBlue600,
-            title: 'Malaysian Travel Essentials',
-            items: _itin.essentialsPacking,
-            checked: _packedEssentials,
-            onToggle: (i) => setState(() => _packedEssentials[i] = !_packedEssentials[i]),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: kBlue50,
-              border: Border.all(color: kBlue200),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('🌴 Malaysia Must-Haves',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E3A8A))),
-                const SizedBox(height: 8),
-                ...[
-                  "🪙 Touch 'n Go card — for LRT, bus, highway tolls",
-                  '🦟 Mosquito repellent — especially for outdoor/nature trips',
-                  '🔌 No adapter needed — Malaysia uses Type G (3-pin UK)',
-                  '💧 Refillable water bottle — stays hydrated in tropical heat',
-                ].map((tip) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(tip,
-                          style: const TextStyle(
-                              fontSize: 11, color: kBlue700)),
-                    )),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
-  }
+    final tripId = _itin.id;
 
-  Widget _packingSection({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required List<String> items,
-    required List<bool> checked,
-    required ValueChanged<int> onToggle,
-  }) {
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: iconColor, size: 18),
-              const SizedBox(width: 8),
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: kSlate800)),
-            ],
+    if (tripId == null || tripId.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Save your trip first to use the packing checklist.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: kSlate500, fontSize: 14),
           ),
-          const SizedBox(height: 10),
-          ...List.generate(items.length, (i) => GestureDetector(
-                onTap: () => onToggle(i),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: checked[i] ? kBlue600 : Colors.white,
-                          border: Border.all(
-                              color: checked[i] ? kBlue600 : kSlate300),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: checked[i]
-                            ? const Icon(Icons.check, size: 14, color: Colors.white)
-                            : null,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(items[i],
-                            style: TextStyle(
-                                fontSize: 13,
-                                color: checked[i] ? kSlate400 : kSlate700,
-                                decoration: checked[i]
-                                    ? TextDecoration.lineThrough
-                                    : null)),
-                      ),
-                    ],
-                  ),
-                ),
-              )),
-        ],
-      ),
+        ),
+      );
+    }
+
+    // Parse startDate from first day
+    DateTime startDate = DateTime.now();
+    if (_itin.days.isNotEmpty && _itin.days.first.date.isNotEmpty) {
+      try {
+        startDate = DateTime.parse(_itin.days.first.date);
+      } catch (_) {}
+    }
+
+    // Build aiPackingList from clothing + essentials already parsed
+    final aiPackingList = <Map<String, dynamic>>[];
+    if (_itin.clothingPacking.isNotEmpty) {
+      aiPackingList.add({'category': 'Clothing', 'items': _itin.clothingPacking});
+    }
+    if (_itin.essentialsPacking.isNotEmpty) {
+      aiPackingList.add({'category': 'Essentials', 'items': _itin.essentialsPacking});
+    }
+
+    return PackingListScreen(
+      tripId: tripId,
+      stateId: _itin.stateId,
+      destination: _itin.destination,
+      startDate: startDate,
+      durationDays: _itin.days.length,
+      dietary: const [],
+      aiPackingList: aiPackingList,
+      embeddedMode: true,
     );
   }
 
