@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../data/malaysia_data.dart';
-import 'itinerary_screen.dart';
-import '../../widgets/places_autocomplete_field.dart';
-import '../../services/gemini_trip_service.dart';
 import '../../models/app_user.dart';
-import '../../services/places_service.dart';
+import '../../models/attraction_candidate.dart';
+import '../../services/gemini_trip_service.dart';
+import '../../widgets/places_autocomplete_field.dart';
+import 'attraction_selection_screen.dart';
 
 class PlanTripScreen extends StatefulWidget {
   const PlanTripScreen({super.key});
@@ -18,21 +19,36 @@ class PlanTripScreen extends StatefulWidget {
 class _PlanTripScreenState extends State<PlanTripScreen> {
   int _step = 1;
   static const _totalSteps = 4;
-
   bool _isSaving = false;
 
-  // trip data
+  // ── Trip data ────────────────────────────────────────────────────────────────
   String _origin = '';
   String _destination = '';
+  String _endpoint = '';
+  String _accommodation = '';
   DateTime? _startDate;
   DateTime? _endDate;
+  TimeOfDay _arrivalTime = const TimeOfDay(hour: 9, minute: 0);
+  TimeOfDay _departureTime = const TimeOfDay(hour: 18, minute: 0);
+
   int _travelers = 1;
   final List<String> _dietary = [];
   final List<String> _interests = [];
+
   String _budget = 'moderate';
   String _pace = 'balanced';
+  final TextEditingController _totalBudgetCtrl = TextEditingController();
+  double? get _totalBudget {
+    final v = double.tryParse(_totalBudgetCtrl.text.trim());
+    return (v != null && v > 0) ? v : null;
+  }
 
-  static const _stepTitles = ['Which State?', 'Travel Details', 'Your Interests', 'Budget & Pace'];
+  static const _stepTitles = [
+    'Trip Details',
+    'Travelers & Diet',
+    'Your Interests',
+    'Budget & Pace',
+  ];
 
   static const _stepGradients = [
     [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
@@ -52,16 +68,24 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     {'label': 'Relaxation', 'emoji': '🧘'},
   ];
 
-  static const _dietOptions = ['Halal', 'Vegetarian', 'Vegan', 'Gluten-Free', 'No Restrictions'];
+  static const _dietOptions = [
+    'Halal', 'Vegetarian', 'Vegan', 'Gluten-Free', 'No Restrictions'
+  ];
+
+  @override
+  void dispose() {
+    _totalBudgetCtrl.dispose();
+    super.dispose();
+  }
 
   bool get _canProceed {
     switch (_step) {
       case 1:
         return _origin.isNotEmpty &&
-               _destination.isNotEmpty &&
-               _startDate != null &&
-               _endDate != null &&
-               (!_endDate!.isBefore(_startDate!));
+            _destination.isNotEmpty &&
+            _startDate != null &&
+            _endDate != null &&
+            !_endDate!.isBefore(_startDate!);
       case 2:
         return _travelers > 0;
       case 3:
@@ -73,171 +97,100 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
+  // ── Navigation ───────────────────────────────────────────────────────────────
+
   Future<void> _next() async {
     if (_step < _totalSteps) {
       setState(() => _step++);
-    } else {
-      setState(() => _isSaving = true);
-      try {
-        final userId = FirebaseAuth.instance.currentUser?.uid ?? 'guest';
-        
-        AppUser? userProfile;
-        if (userId != 'guest') {
-          final userDoc = await FirebaseFirestore.instance.collection('users').doc(userId).get();
-          if (userDoc.exists) {
-            userProfile = AppUser.fromFirestore(userDoc);
-          }
+      return;
+    }
+
+    // Final step — fetch attraction suggestions then push pre-selection screen
+    setState(() => _isSaving = true);
+    try {
+      final userId = FirebaseAuth.instance.currentUser?.uid ?? 'guest';
+      AppUser? userProfile;
+      if (userId != 'guest') {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(userId)
+            .get();
+        if (userDoc.exists) {
+          userProfile = AppUser.fromFirestore(userDoc);
         }
-        
-        final startStr = _startDate != null ? '${_startDate!.year}-${_startDate!.month.toString().padLeft(2, '0')}-${_startDate!.day.toString().padLeft(2, '0')}' : '';
-        final endStr = _endDate != null ? '${_endDate!.year}-${_endDate!.month.toString().padLeft(2, '0')}-${_endDate!.day.toString().padLeft(2, '0')}' : '';
-
-        final generatedPlan = await GeminiTripService.generateTrip(
-          origin: _origin,
-          destination: _destination,
-          startDate: startStr,
-          endDate: endStr,
-          travelers: _travelers,
-          budget: _budget,
-          pace: _pace,
-          dietary: _dietary,
-          interests: _interests,
-          userProfile: userProfile,
-        );
-
-        await FirebaseFirestore.instance.collection('trips').add({
-          'userId': userId,
-          'origin': _origin,
-          'destination': _destination,
-          'startDate': _startDate?.toIso8601String(),
-          'endDate': _endDate?.toIso8601String(),
-          'travelers': _travelers,
-          'dietary': _dietary,
-          'interests': _interests,
-          'budget': _budget,
-          'pace': _pace,
-          'generatedPlan': generatedPlan,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-
-        if (!mounted) return;
-        
-        // Parse Gemini JSON to TripItinerary
-        final tripSummary = generatedPlan['tripSummary'] ?? {};
-        final dailyItinerary = generatedPlan['dailyItinerary'] as List<dynamic>? ?? [];
-        final requiredDocs = generatedPlan['requiredDocuments'] as List<dynamic>? ?? [];
-        final packingList = generatedPlan['packingList'] as List<dynamic>? ?? [];
-        
-        // Fetch destination photo
-        String tripImage = 'https://images.unsplash.com/photo-1596422846543-74c6ca7ca3d2?auto=format&fit=crop&q=80&w=800';
-        try {
-          final placesSvc = PlacesService();
-          final placeInfo = await placesSvc.getPlaceInfo(_destination, '');
-          if (placeInfo != null && placeInfo.photoNames.isNotEmpty) {
-            tripImage = placesSvc.photoUrl(placeInfo.photoNames.first, maxWidth: 800);
-          }
-        } catch (e) {
-          debugPrint('Failed to load place photo: $e');
-        }
-        
-        List<String> clothing = [];
-        List<String> essentials = [];
-        for (final p in packingList) {
-          final cat = (p['category'] as String?)?.toLowerCase() ?? '';
-          final items = List<String>.from(p['items'] ?? []);
-          if (cat.contains('cloth')) {
-            clothing.addAll(items);
-          } else {
-            essentials.addAll(items);
-          }
-        }
-
-        final parsedDays = <DayPlan>[];
-        final placesSvc = PlacesService();
-
-        for (final d in dailyItinerary) {
-          final dayNum = d['day'] as int? ?? 1;
-          final activities = d['activities'] as List<dynamic>? ?? [];
-          final parsedActs = <Activity>[];
-          
-          for (final a in activities) {
-            final name = a['name']?.toString() ?? '';
-            String actImage = 'https://images.unsplash.com/photo-1596422846543-74c6ca7ca3d2?auto=format&fit=crop&q=80&w=800';
-            double? lat;
-            double? lng;
-            String? placeId;
-            try {
-              final placeInfo = await placesSvc.getPlaceInfo(name, _destination);
-              if (placeInfo != null) {
-                if (placeInfo.photoNames.isNotEmpty) {
-                  actImage = placesSvc.photoUrl(placeInfo.photoNames.first, maxWidth: 400);
-                }
-                lat = placeInfo.lat;
-                lng = placeInfo.lng;
-                placeId = placesSvc.getCachedPlaceId(name, _destination);
-              }
-            } catch (e) {
-              debugPrint('Failed to load activity photo for $name: $e');
-            }
-            parsedActs.add(Activity(
-              time: a['time']?.toString() ?? '',
-              title: name,
-              location: a['location']?.toString() ?? '',
-              duration: '1h - 2h',
-              type: 'sightseeing',
-              image: actImage,
-              description: a['description']?.toString() ?? '',
-              lat: lat,
-              lng: lng,
-              placeId: placeId,
-              city: _destination,
-            ));
-          }
-          
-          parsedDays.add(DayPlan(
-            day: dayNum,
-            date: d['date']?.toString() ?? '',
-            activities: parsedActs,
-          ));
-        }
-
-        final parsedDocs = requiredDocs.map((doc) {
-          return TripDocument(
-            name: doc['name']?.toString() ?? '',
-            verified: false,
-          );
-        }).toList();
-
-        final itinerary = TripItinerary(
-          destination: tripSummary['destination']?.toString() ?? _destination,
-          stateId: 'custom',
-          coverImage: tripImage,
-          weatherTemp: '30°C',
-          weatherCondition: 'Sunny',
-          weatherRain: 20,
-          days: parsedDays,
-          documents: parsedDocs,
-          clothingPacking: clothing,
-          essentialsPacking: essentials,
-        );
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ItineraryScreen(itinerary: itinerary)),
-        );
-      } catch (e) {
-        debugPrint('Error saving trip: $e');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to generate plan: ${e.toString()}'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _isSaving = false);
       }
+
+      final startStr = _fmtDateIso(_startDate);
+      final endStr = _fmtDateIso(_endDate);
+      final arrivalStr = _fmtTime(_arrivalTime);
+      final departureStr = _fmtTime(_departureTime);
+
+      // Step A: get attraction suggestions
+      final suggestResult = await GeminiTripService.suggestAttractions(
+        destination: _destination,
+        startDate: startStr,
+        endDate: endStr,
+        travelers: _travelers,
+        budget: _budget,
+        interests: _interests,
+        dietary: _dietary,
+        accommodation: _accommodation,
+        userProfile: userProfile,
+      );
+
+      final rawAttractions =
+          suggestResult['attractions'] as List<dynamic>? ?? [];
+      final suggestions = rawAttractions
+          .map((a) => AttractionCandidate.fromJson(
+              a as Map<String, dynamic>))
+          .toList();
+
+      final transportCostPerTrip =
+          (suggestResult['estimatedTransportCostPerTrip'] as num?)
+                  ?.toDouble() ??
+              15.0;
+      final transportNote =
+          suggestResult['transportNote']?.toString() ?? '';
+
+      if (!mounted) return;
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AttractionSelectionScreen(
+            suggestions: suggestions,
+            estimatedTransportCostPerTrip: transportCostPerTrip,
+            transportNote: transportNote,
+            origin: _origin,
+            destination: _destination,
+            startDate: startStr,
+            endDate: endStr,
+            travelers: _travelers,
+            budget: _budget,
+            pace: _pace,
+            dietary: _dietary,
+            interests: _interests,
+            userProfile: userProfile,
+            endpoint: _endpoint,
+            accommodation: _accommodation,
+            arrivalTime: arrivalStr,
+            departureTime: departureStr,
+            totalBudget: _totalBudget,
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error fetching suggestions: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to fetch suggestions: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -245,9 +198,28 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (_step > 1) setState(() => _step--);
   }
 
-  String _monthAbbr(int m) =>
-      ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1];
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+
+  String _fmtDateIso(DateTime? d) {
+    if (d == null) return '';
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  String _fmtTime(TimeOfDay t) {
+    final h = t.hour.toString().padLeft(2, '0');
+    final m = t.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  String _fmtTimeDisplay(TimeOfDay t) => t.format(context);
+
+  String _monthAbbr(int m) => [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      ][m - 1];
+
+  String _fmtDate(DateTime? d) =>
+      d == null ? 'Select date' : '${d.day} ${_monthAbbr(d.month)} ${d.year}';
 
   Future<void> _pickDateRange() async {
     final now = DateTime.now();
@@ -273,10 +245,32 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
-  String _fmtDate(DateTime? d) =>
-      d == null ? 'Select date' : '${d.day} ${_monthAbbr(d.month)} ${d.year}';
+  Future<void> _pickTime({required bool isArrival}) async {
+    final initial = isArrival ? _arrivalTime : _departureTime;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initial,
+      builder: (ctx, child) => Theme(
+        data: Theme.of(ctx).copyWith(
+          colorScheme: const ColorScheme.light(primary: kBlue600),
+        ),
+        child: child!,
+      ),
+    );
+    if (picked != null) {
+      setState(() {
+        if (isArrival) {
+          _arrivalTime = picked;
+        } else {
+          _departureTime = picked;
+        }
+      });
+    }
+  }
 
   List<Color> get _grad => _stepGradients[_step - 1];
+
+  // ── Build ────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +288,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: kSlate100),
-                    boxShadow: const [BoxShadow(color: Color(0x10000000), blurRadius: 8, offset: Offset(0, 4))],
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x10000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 4))
+                    ],
                   ),
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -332,8 +331,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 42, height: 42,
                 decoration: BoxDecoration(
                   color: Colors.white.withAlpha(51),
                   borderRadius: BorderRadius.circular(12),
@@ -350,7 +348,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                           fontSize: 20,
                           fontWeight: FontWeight.bold)),
                   Text('Step $_step of $_totalSteps',
-                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 12)),
                 ],
               ),
             ],
@@ -399,17 +398,33 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
-  // ── Step 1: State + Dates ──────────────────────────────────────────────────
+  // ── Step 1: Trip Details ─────────────────────────────────────────────────────
 
   Widget _buildStep1() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PlacesAutocompleteField(
-          label: 'Origin',
-          hint: 'Where are you starting from?',
+          label: 'Starting Point',
+          hint: 'Your Day 1 start (airport, bus station, hotel…)',
           icon: Icons.my_location,
           onSelected: (val) => setState(() => _origin = val),
+        ),
+        // Contextual hint
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline, size: 11, color: kSlate400),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  'Where you physically begin Day 1 — e.g. KLIA, Terminal Bersepadu Selatan, or your hotel if you arrive the night before.',
+                  style: const TextStyle(fontSize: 10, color: kSlate400),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         PlacesAutocompleteField(
@@ -418,7 +433,36 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           icon: Icons.flight_takeoff,
           onSelected: (val) => setState(() => _destination = val),
         ),
+        const SizedBox(height: 16),
+        PlacesAutocompleteField(
+          label: 'End Point (optional)',
+          hint: 'Where do you head after the trip?',
+          icon: Icons.flag_outlined,
+          onSelected: (val) => setState(() => _endpoint = val),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2),
+          child: Text(
+            'If empty, the last activity ends at your destination.',
+            style: const TextStyle(fontSize: 10, color: kSlate400),
+          ),
+        ),
+        const SizedBox(height: 16),
+        PlacesAutocompleteField(
+          label: 'Accommodation Address (optional)',
+          hint: 'Hotel or Airbnb — your nightly anchor',
+          icon: Icons.hotel,
+          onSelected: (val) => setState(() => _accommodation = val),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2),
+          child: Text(
+            'If provided, each day (except last) ends with a return here.',
+            style: const TextStyle(fontSize: 10, color: kSlate400),
+          ),
+        ),
         const SizedBox(height: 24),
+        // Dates
         Row(
           children: [
             Expanded(child: _datePicker('Start Date', _startDate, _pickDateRange)),
@@ -426,13 +470,43 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             Expanded(child: _datePicker('End Date', _endDate, _pickDateRange)),
           ],
         ),
-        if (_endDate != null && _startDate != null && _endDate!.isBefore(_startDate!)) ...[
+        if (_endDate != null &&
+            _startDate != null &&
+            _endDate!.isBefore(_startDate!)) ...[
           const SizedBox(height: 8),
           const Text(
             'End date must be after start date',
             style: TextStyle(fontSize: 12, color: Colors.red),
           ),
         ],
+        const SizedBox(height: 16),
+        // Time pickers
+        Row(
+          children: [
+            Expanded(
+              child: _timePicker(
+                label: 'Arrive Day 1',
+                time: _arrivalTime,
+                onTap: () => _pickTime(isArrival: true),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _timePicker(
+                label: 'Leave Last Day',
+                time: _departureTime,
+                onTap: () => _pickTime(isArrival: false),
+              ),
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6, left: 2),
+          child: Text(
+            'Helps AI avoid scheduling activities outside your travel window.',
+            style: const TextStyle(fontSize: 10, color: kSlate400),
+          ),
+        ),
       ],
     );
   }
@@ -449,7 +523,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
               color: kSlate50,
-              border: Border.all(color: date != null ? kBlue600 : kSlate200),
+              border:
+                  Border.all(color: date != null ? kBlue600 : kSlate200),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
@@ -470,7 +545,42 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  // ── Step 2: Travelers + Dietary ────────────────────────────────────────────
+  Widget _timePicker({
+    required String label,
+    required TimeOfDay time,
+    required VoidCallback onTap,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label(label),
+        const SizedBox(height: 6),
+        GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: kSlate50,
+              border: Border.all(color: kBlue600),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.access_time, size: 14, color: kSlate500),
+                const SizedBox(width: 6),
+                Text(
+                  _fmtTimeDisplay(time),
+                  style: const TextStyle(fontSize: 12, color: kSlate800),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Step 2: Travelers + Dietary ──────────────────────────────────────────────
 
   Widget _buildStep2() {
     return Column(
@@ -515,11 +625,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   sel ? _dietary.remove(d) : _dietary.add(d)),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 14, vertical: 7),
                 decoration: BoxDecoration(
                   color: sel ? kGreen50 : Colors.white,
-                  border: Border.all(
-                      color: sel ? kGreen500 : kSlate200),
+                  border:
+                      Border.all(color: sel ? kGreen500 : kSlate200),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(d,
@@ -532,9 +643,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           }).toList(),
         ),
         const SizedBox(height: 12),
-        Text(
-          '💡 Most Malaysian hawker food is Halal-friendly. Vegetarian options are widely available.',
-          style: const TextStyle(fontSize: 10, color: kSlate400),
+        const Text(
+          '💡 Most Malaysian hawker food is Halal-friendly. Vegetarian options widely available.',
+          style: TextStyle(fontSize: 10, color: kSlate400),
         ),
       ],
     );
@@ -544,20 +655,21 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 36,
-        height: 36,
+        width: 36, height: 36,
         decoration: BoxDecoration(
           color: Colors.white,
           border: Border.all(color: kSlate200),
           borderRadius: BorderRadius.circular(8),
-          boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 2)],
+          boxShadow: const [
+            BoxShadow(color: Color(0x0A000000), blurRadius: 2)
+          ],
         ),
         child: Icon(icon, size: 18, color: kSlate600),
       ),
     );
   }
 
-  // ── Step 3: Interests ──────────────────────────────────────────────────────
+  // ── Step 3: Interests ────────────────────────────────────────────────────────
 
   Widget _buildStep3() {
     return Column(
@@ -580,7 +692,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             final sel = _interests.contains(item['label']);
             return GestureDetector(
               onTap: () => setState(() =>
-                  sel ? _interests.remove(item['label']) : _interests.add(item['label']!)),
+                  sel
+                      ? _interests.remove(item['label'])
+                      : _interests.add(item['label']!)),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 decoration: BoxDecoration(
@@ -589,10 +703,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                       color: sel ? kPink500 : kSlate200, width: 2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 10),
                 child: Row(
                   children: [
-                    Text(item['emoji']!, style: const TextStyle(fontSize: 18)),
+                    Text(item['emoji']!,
+                        style: const TextStyle(fontSize: 18)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(item['label']!,
@@ -611,9 +727,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  // ── Step 4: Budget + Pace ──────────────────────────────────────────────────
+  // ── Step 4: Budget & Pace ────────────────────────────────────────────────────
 
   Widget _buildStep4() {
+    final hasTotalBudget = _totalBudget != null;
     final budgetLevels = [
       {'id': 'budget', 'emoji': '💰', 'label': 'Budget', 'sub': '< RM100/day'},
       {'id': 'moderate', 'emoji': '💳', 'label': 'Moderate', 'sub': 'RM100–300/day'},
@@ -625,49 +742,120 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       {'value': 'packed', 'emoji': '⚡', 'title': 'Action-Packed', 'desc': '5+ activities/day · maximize every moment'},
     ];
 
-    final transportOpts = getTransportOptions(_budget, 'custom');
-    final stateLabel = _destination.isEmpty ? 'your destination' : _destination;
+    final days = (_startDate != null && _endDate != null)
+        ? _endDate!.difference(_startDate!).inDays + 1
+        : 3;
 
-    String transportTip = '';
-    if (_budget == 'budget') transportTip = '💡 Great choice! Public transport in Malaysia is affordable and covers major attractions.';
-    if (_budget == 'moderate') transportTip = '💡 Grab is the most popular ride-hailing app in Malaysia — reliable and widely available.';
-    if (_budget == 'luxury') transportTip = '💡 Renting a car gives maximum flexibility, especially for Cameron Highlands, Langkawi & East Malaysia.';
+    final suggestions = {
+      'budget': (100 * days).toDouble(),
+      'moderate': (250 * days).toDouble(),
+      'luxury': (600 * days).toDouble(),
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label('Daily Budget Level'),
+        _label('Total Trip Budget (MYR)'),
+        const SizedBox(height: 8),
+        // Numeric input
+        TextField(
+          controller: _totalBudgetCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,2}'))
+          ],
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Enter total budget (e.g. 1500)',
+            hintStyle: const TextStyle(fontSize: 13, color: kSlate400),
+            prefixText: 'MYR  ',
+            prefixStyle: const TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w600, color: kSlate600),
+            suffixText: _totalBudget != null
+                ? '≈ MYR ${(_totalBudget! / days).toStringAsFixed(0)}/day'
+                : null,
+            suffixStyle: const TextStyle(fontSize: 11, color: kSlate400),
+            filled: true,
+            fillColor: kSlate50,
+            contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14, vertical: 14),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: kSlate200)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: kSlate200)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: kBlue600, width: 2)),
+          ),
+          style: const TextStyle(fontSize: 15, color: kSlate800),
+        ),
+        const SizedBox(height: 12),
+        // Budget tier presets
+        _label('Budget Style${hasTotalBudget ? ' (disabled — total budget set)' : ''}'),
         const SizedBox(height: 8),
         Row(
           children: budgetLevels.map((l) {
-            final sel = _budget == l['id'];
+            final sel = _budget == l['id'] && !hasTotalBudget;
             return Expanded(
               child: Padding(
                 padding: EdgeInsets.only(
                     right: l == budgetLevels.last ? 0 : 8),
                 child: GestureDetector(
-                  onTap: () => setState(() => _budget = l['id']!),
+                  onTap: hasTotalBudget
+                      ? null
+                      : () {
+                          setState(() {
+                            _budget = l['id']!;
+                            // Auto-fill MYR suggestion
+                            final sug = suggestions[l['id']]!;
+                            _totalBudgetCtrl.text = sug.toStringAsFixed(0);
+                          });
+                        },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: sel ? const Color(0xFFFAF5FF) : kSlate50,
+                      color: hasTotalBudget
+                          ? kSlate100
+                          : sel
+                              ? const Color(0xFFFAF5FF)
+                              : kSlate50,
                       border: Border.all(
-                          color: sel ? kPurple500 : kSlate200, width: 2),
+                          color: hasTotalBudget
+                              ? kSlate200
+                              : sel
+                                  ? kPurple500
+                                  : kSlate200,
+                          width: 2),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
                       children: [
-                        Text(l['emoji']!, style: const TextStyle(fontSize: 20)),
+                        Text(l['emoji']!,
+                            style: TextStyle(
+                                fontSize: 20,
+                                color: hasTotalBudget
+                                    ? kSlate400
+                                    : null)),
                         const SizedBox(height: 2),
                         Text(l['label']!,
                             style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color: sel ? kPurple700 : kSlate500)),
+                                color: hasTotalBudget
+                                    ? kSlate400
+                                    : sel
+                                        ? kPurple700
+                                        : kSlate500)),
                         Text(l['sub']!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 9, color: kSlate400)),
+                            style: TextStyle(
+                                fontSize: 9,
+                                color: hasTotalBudget
+                                    ? kSlate300
+                                    : kSlate400)),
                       ],
                     ),
                   ),
@@ -676,64 +864,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             );
           }).toList(),
         ),
-        const SizedBox(height: 16),
-        _label('Suggested Transport for $stateLabel'),
-        const SizedBox(height: 8),
-        ...transportOpts.map((opt) => Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: opt.bgColor,
-                border: Border.all(color: opt.borderColor),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Text(opt.icon, style: const TextStyle(fontSize: 20)),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(opt.label,
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: opt.textColor)),
-                      Text(opt.detail,
-                          style: TextStyle(
-                              fontSize: 11, color: opt.textColor.withAlpha(180))),
-                    ],
-                  ),
-                ],
-              ),
-            )),
-        if (transportTip.isNotEmpty) ...[
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: _budget == 'budget'
-                  ? kGreen50
-                  : _budget == 'moderate'
-                      ? kBlue50
-                      : const Color(0xFFFAF5FF),
-              border: Border.all(
-                  color: _budget == 'budget'
-                      ? kGreen200
-                      : _budget == 'moderate'
-                          ? kBlue200
-                          : const Color(0xFFE9D5FF)),
-              borderRadius: BorderRadius.circular(10),
+        if (hasTotalBudget)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '💡 Tap a tier to use a preset and clear the total budget, or clear the field to re-enable tiers.',
+              style: const TextStyle(fontSize: 10, color: kSlate400),
             ),
-            child: Text(transportTip,
-                style: TextStyle(
-                    fontSize: 10,
-                    color: _budget == 'budget'
-                        ? kGreen700
-                        : _budget == 'moderate'
-                            ? kBlue700
-                            : kPurple700)),
           ),
-        ],
         const SizedBox(height: 16),
         _label('Travel Pace'),
         const SizedBox(height: 8),
@@ -753,7 +891,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               ),
               child: Row(
                 children: [
-                  Text(p['emoji']!, style: const TextStyle(fontSize: 24)),
+                  Text(p['emoji']!,
+                      style: const TextStyle(fontSize: 24)),
                   const SizedBox(width: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -790,16 +929,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Ready to generate!',
+                    const Text('Next: Choose Attractions',
                         style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF1E3A8A))),
                     const SizedBox(height: 4),
                     Text(
-                      'AI will craft a ${_destination.isEmpty ? 'Malaysia' : _destination} itinerary with weather-aware scheduling and '
-                      '${_budget == 'budget' ? 'public transport' : _budget == 'moderate' ? 'Grab & LRT' : 'car rental'} routes.',
-                      style: const TextStyle(fontSize: 11, color: kBlue700),
+                      'AI will suggest attractions for ${_destination.isEmpty ? 'your destination' : _destination}. '
+                      'You can tick/untick or add your own before generating the final plan.',
+                      style: const TextStyle(fontSize: 10, color: kBlue700),
                     ),
                   ],
                 ),
@@ -811,31 +950,62 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  // ── Nav row ────────────────────────────────────────────────────────────────
+  // ── Nav row ──────────────────────────────────────────────────────────────────
 
   Widget _buildNavRow() {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        TextButton.icon(
-          onPressed: _step > 1 ? _back : null,
-          icon: const Icon(Icons.arrow_back, size: 16),
-          label: const Text('Back'),
-          style: TextButton.styleFrom(foregroundColor: kSlate500),
-        ),
-        ElevatedButton.icon(
-          onPressed: (_canProceed && !_isSaving) ? _next : null,
-          icon: _isSaving 
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text(_step == _totalSteps ? 'Generate' : 'Next'),
-          label: const Icon(Icons.arrow_forward, size: 16),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _canProceed ? _grad[0] : kSlate200,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
-            elevation: _canProceed ? 2 : 0,
+        if (_step > 1)
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _back,
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: kSlate300),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+              ),
+              child: const Text('Back',
+                  style: TextStyle(
+                      color: kSlate600,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600)),
+            ),
+          ),
+        if (_step > 1) const SizedBox(width: 12),
+        Expanded(
+          flex: 2,
+          child: ElevatedButton(
+            onPressed: (_canProceed && !_isSaving) ? _next : null,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _grad.last,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+              elevation: 2,
+            ),
+            child: _isSaving
+                ? const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white)),
+                      SizedBox(width: 8),
+                      Text('Fetching suggestions…',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600)),
+                    ],
+                  )
+                : Text(
+                    _step == _totalSteps ? 'Find Attractions →' : 'Next →',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
           ),
         ),
       ],
@@ -847,7 +1017,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         style: const TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: kSlate600,
+            color: kSlate500,
             letterSpacing: 0.8),
       );
 }

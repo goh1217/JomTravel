@@ -23,7 +23,7 @@ class PlacesService {
       'nationalPhoneNumber,reviews';
 
   /// Read at runtime from .env
-  static String get _apiKey => dotenv.env['GOOGLE_MAPS_API_KEY'] ?? '';
+  static String get _apiKey => dotenv.env['GOOGLE_MAPS_API_KEY']?.trim() ?? '';
 
   final Map<String, String> _placeIdCache = {};
   final Map<String, List<Map<String, String>>> _autocompleteCache = {};

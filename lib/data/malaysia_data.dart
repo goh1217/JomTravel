@@ -6,6 +6,7 @@ const kBlue100 = Color(0xFFDBEAFE);
 const kBlue200 = Color(0xFFBFDBFE);
 const kBlue600 = Color(0xFF2563EB);
 const kBlue700 = Color(0xFF1D4ED8);
+const kBlue800 = Color(0xFF1E40AF);
 const kIndigo600 = Color(0xFF4F46E5);
 const kIndigo800 = Color(0xFF3730A3);
 const kSlate50 = Color(0xFFF8FAFC);
@@ -21,7 +22,13 @@ const kGreen50 = Color(0xFFF0FDF4);
 const kGreen100 = Color(0xFFDCFCE7);
 const kGreen200 = Color(0xFFBBF7D0);
 const kGreen500 = Color(0xFF22C55E);
+const kGreen600 = Color(0xFF16A34A);
 const kGreen700 = Color(0xFF15803D);
+const kRed50 = Color(0xFFFEF2F2);
+const kRed200 = Color(0xFFFECACA);
+const kRed500 = Color(0xFFEF4444);
+const kRed600 = Color(0xFFDC2626);
+const kRed700 = Color(0xFFB91C1C);
 const kAmber50 = Color(0xFFFFFBEB);
 const kAmber200 = Color(0xFFFDE68A);
 const kAmber500 = Color(0xFFF59E0B);
@@ -152,6 +159,7 @@ class TripDocument {
 }
 
 class TripItinerary {
+  final String? id;
   final String destination;
   final String stateId;
   final String coverImage;
@@ -163,6 +171,7 @@ class TripItinerary {
   final List<String> clothingPacking;
   final List<String> essentialsPacking;
   const TripItinerary({
+    this.id,
     required this.destination,
     required this.stateId,
     required this.coverImage,
