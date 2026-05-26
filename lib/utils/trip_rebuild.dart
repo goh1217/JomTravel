@@ -81,18 +81,33 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
         } catch (_) {}
       }
 
+      final rawType = a['category']?.toString() ?? 'sightseeing';
+      final rawDesc = a['description']?.toString() ?? '';
+      final rawActivityType = (a['activityType']?.toString() ?? '').toLowerCase();
+      // Prefer the AI-supplied value; otherwise infer from category + name.
+      final activityType = (rawActivityType == 'outdoor' ||
+              rawActivityType == 'indoor' ||
+              rawActivityType == 'mixed')
+          ? rawActivityType
+          : classifyActivityType(
+              type: rawType,
+              title: name,
+              description: rawDesc,
+            );
+
       parsedActs.add(Activity(
         time: a['time']?.toString() ?? '',
         title: name,
         location: a['location']?.toString() ?? '',
         duration: a['duration']?.toString() ?? '1h – 2h',
-        type: a['category']?.toString() ?? 'sightseeing',
+        type: rawType,
         image: actImage,
-        description: a['description']?.toString() ?? '',
+        description: rawDesc,
         lat: lat,
         lng: lng,
         placeId: placeId,
         city: destination,
+        activityType: activityType,
       ));
     }
 
