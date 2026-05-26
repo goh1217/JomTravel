@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/malaysia_data.dart';
@@ -22,8 +21,9 @@ class PlacesService {
       'currentOpeningHours,regularOpeningHours,photos,editorialSummary,websiteUri,'
       'nationalPhoneNumber,reviews';
 
-  /// Read at runtime from .env
-  static String get _apiKey => dotenv.env['GOOGLE_MAPS_API_KEY']?.trim() ?? '';
+  /// Injected at compile time via --dart-define=GOOGLE_MAPS_API_KEY=...
+  static const String _apiKey =
+      String.fromEnvironment('GOOGLE_MAPS_API_KEY');
 
   final Map<String, String> _placeIdCache = {};
   final Map<String, List<Map<String, String>>> _autocompleteCache = {};

@@ -1,12 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../models/app_user.dart';
 import '../models/attraction_candidate.dart';
 
 class GeminiTripService {
-  static String get _apiKey => dotenv.env['GEMINI_KEY'] ?? '';
+  static const String _apiKey = String.fromEnvironment('GEMINI_API_KEY');
 
   static GenerativeModel _buildModel(String modelName) => GenerativeModel(
         model: modelName,
@@ -73,7 +72,7 @@ class GeminiTripService {
     required AppUser? userProfile,
   }) async {
     if (_apiKey.isEmpty) {
-      throw Exception('Gemini API key is missing. Please set GEMINI_KEY in .env');
+      throw Exception('Gemini API key is missing. Pass --dart-define=GEMINI_API_KEY=...');
     }
 
     final prompt = '''
@@ -149,7 +148,7 @@ Expected JSON schema:
     required List<AttractionCandidate> approvedAttractions,
   }) async {
     if (_apiKey.isEmpty) {
-      throw Exception('Gemini API key is missing. Please set GEMINI_KEY in .env');
+      throw Exception('Gemini API key is missing. Pass --dart-define=GEMINI_API_KEY=...');
     }
 
     final attractionList = approvedAttractions
