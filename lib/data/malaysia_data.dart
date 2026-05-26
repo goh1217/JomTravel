@@ -254,40 +254,120 @@ const kMalaysiaStates = <MalaysiaState>[
   MalaysiaState('putrajaya', 'Putrajaya', '🕌', 'Federal Territory', 'Pink Mosque, Gardens'),
 ];
 
+// ── Transport tier ────────────────────────────────────────────────────────────
+//
+// Tier A – Urban rail (LRT / MRT / Monorail) + bus network
+//   kuala-lumpur, selangor (KTM Komuter counts)
+//
+// Tier B – Regional rapid bus only (no urban rail)
+//   penang (Rapid Penang)
+//
+// Tier C – Basic bus + Grab, no structured rail
+//   johor, melaka, perak, pahang, terengganu, kelantan,
+//   kedah, negeri-sembilan, perlis, putrajaya
+//
+// Tier D – East Malaysia: car / van / boat, zero rail
+//   sabah, sarawak
+
+enum _TransportTier { urbanRail, rapidBus, basicBus, eastMalaysia }
+
+_TransportTier _stateTier(String stateId) {
+  switch (stateId) {
+    case 'kuala-lumpur':
+    case 'selangor':
+      return _TransportTier.urbanRail;
+    case 'penang':
+      return _TransportTier.rapidBus;
+    case 'sabah':
+    case 'sarawak':
+      return _TransportTier.eastMalaysia;
+    default:
+      // johor, melaka, perak, pahang, terengganu, kelantan,
+      // kedah, negeri-sembilan, perlis, putrajaya
+      return _TransportTier.basicBus;
+  }
+}
+
 // ── Transport options ─────────────────────────────────────────────────────────
 
 List<TransportOption> getTransportOptions(String budget, String stateId) {
-  final hasLRT = ['kuala-lumpur', 'selangor'].contains(stateId);
-  final hasBRT = ['kuala-lumpur', 'selangor', 'penang'].contains(stateId);
+  final tier = _stateTier(stateId);
 
   if (budget == 'budget') {
-    return [
-      const TransportOption(icon: '🚌', label: 'RapidKL Bus', detail: 'RM 1.00–2.50 / ride',
-          bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
-      if (hasLRT)
-        const TransportOption(icon: '🚇', label: 'LRT / MRT', detail: 'RM 1.20–5.00 / trip',
-            bgColor: kBlue50, textColor: kBlue700, borderColor: kBlue200),
-      if (!hasLRT && hasBRT)
-        const TransportOption(icon: '🚌', label: 'Rapid Penang', detail: 'RM 1.40–2.50 / ride',
-            bgColor: Color(0xFFF0FDFA), textColor: Color(0xFF0F766E), borderColor: Color(0xFF99F6E4)),
-      if (!hasLRT && !hasBRT)
-        const TransportOption(icon: '🚌', label: 'Express Bus', detail: 'RM 3–8 / trip',
-            bgColor: kAmber50, textColor: kAmber700, borderColor: kAmber200),
-    ];
+    switch (tier) {
+      case _TransportTier.urbanRail:
+        return const [
+          TransportOption(icon: '🚌', label: 'RapidKL Bus', detail: 'RM 1.00–2.50 / ride',
+              bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+          TransportOption(icon: '🚇', label: 'LRT / MRT', detail: 'RM 1.20–5.00 / trip',
+              bgColor: kBlue50, textColor: kBlue700, borderColor: kBlue200),
+        ];
+      case _TransportTier.rapidBus:
+        return const [
+          TransportOption(icon: '🚌', label: 'Rapid Penang Bus', detail: 'RM 1.40–2.50 / ride',
+              bgColor: Color(0xFFF0FDFA), textColor: Color(0xFF0F766E), borderColor: Color(0xFF99F6E4)),
+          TransportOption(icon: '🚶', label: 'Walking', detail: 'George Town is very walkable',
+              bgColor: kSlate100, textColor: kSlate600, borderColor: kSlate200),
+        ];
+      case _TransportTier.basicBus:
+        return const [
+          TransportOption(icon: '🚌', label: 'Express / Local Bus', detail: 'RM 2–8 / trip',
+              bgColor: kAmber50, textColor: kAmber700, borderColor: kAmber200),
+          TransportOption(icon: '🚗', label: 'Grab', detail: 'RM 8–20 / ride',
+              bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+        ];
+      case _TransportTier.eastMalaysia:
+        return const [
+          TransportOption(icon: '🚐', label: 'Local Van / Minibus', detail: 'RM 3–10 / trip',
+              bgColor: kAmber50, textColor: kAmber700, borderColor: kAmber200),
+          TransportOption(icon: '🚗', label: 'Grab', detail: 'Available in KK & Kuching',
+              bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+        ];
+    }
   }
+
   if (budget == 'moderate') {
-    return [
-      const TransportOption(icon: '🚗', label: 'Grab', detail: 'RM 8–25 / ride',
-          bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
-      if (hasLRT)
-        const TransportOption(icon: '🚇', label: 'LRT / MRT', detail: 'RM 1.20–5.00 / trip',
-            bgColor: kBlue50, textColor: kBlue700, borderColor: kBlue200)
-      else
-        const TransportOption(icon: '🚌', label: 'Local Bus', detail: 'RM 1–3 / ride',
-            bgColor: kSlate100, textColor: kSlate600, borderColor: kSlate200),
+    switch (tier) {
+      case _TransportTier.urbanRail:
+        return const [
+          TransportOption(icon: '🚗', label: 'Grab', detail: 'RM 8–25 / ride',
+              bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+          TransportOption(icon: '🚇', label: 'LRT / MRT', detail: 'RM 1.20–5.00 / trip',
+              bgColor: kBlue50, textColor: kBlue700, borderColor: kBlue200),
+        ];
+      case _TransportTier.rapidBus:
+        return const [
+          TransportOption(icon: '🚗', label: 'Grab', detail: 'RM 8–20 / ride',
+              bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+          TransportOption(icon: '🚌', label: 'Rapid Penang Bus', detail: 'RM 1.40–2.50 / ride',
+              bgColor: Color(0xFFF0FDFA), textColor: Color(0xFF0F766E), borderColor: Color(0xFF99F6E4)),
+        ];
+      case _TransportTier.basicBus:
+        return const [
+          TransportOption(icon: '🚗', label: 'Grab', detail: 'RM 8–25 / ride',
+              bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+          TransportOption(icon: '🚌', label: 'Local Bus', detail: 'RM 1–3 / ride',
+              bgColor: kSlate100, textColor: kSlate600, borderColor: kSlate200),
+        ];
+      case _TransportTier.eastMalaysia:
+        return const [
+          TransportOption(icon: '🚗', label: 'Grab', detail: 'Available in KK & Kuching',
+              bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+          TransportOption(icon: '🚐', label: 'Local Van / Minibus', detail: 'RM 3–10 / trip',
+              bgColor: kAmber50, textColor: kAmber700, borderColor: kAmber200),
+        ];
+    }
+  }
+
+  // luxury — always rent-a-car + Grab Premium; add boat for East Malaysia
+  if (tier == _TransportTier.eastMalaysia) {
+    return const [
+      TransportOption(icon: '🚙', label: 'Rent-a-Car', detail: 'RM 100–250 / day',
+          bgColor: Color(0xFFFAF5FF), textColor: kPurple700, borderColor: Color(0xFFE9D5FF)),
+      TransportOption(icon: '⛵', label: 'Charter Boat', detail: 'For islands & diving spots',
+          bgColor: kBlue50, textColor: kBlue700, borderColor: kBlue200),
     ];
   }
-  // luxury
   return const [
     TransportOption(icon: '🚙', label: 'Rent-a-Car', detail: 'RM 80–200 / day',
         bgColor: Color(0xFFFAF5FF), textColor: kPurple700, borderColor: Color(0xFFE9D5FF)),
@@ -296,17 +376,62 @@ List<TransportOption> getTransportOptions(String budget, String stateId) {
   ];
 }
 
+/// A short transport label used in itinerary activity rows.
 String getActivityTransport(String budget, String stateId, int idx) {
-  final hasLRT = ['kuala-lumpur', 'selangor'].contains(stateId);
+  final tier = _stateTier(stateId);
   if (budget == 'budget') {
-    if (hasLRT) return idx % 2 == 0 ? '🚇 LRT (RM1.80)' : '🚌 Bus (RM1.50)';
-    return '🚌 Express Bus (RM3)';
+    switch (tier) {
+      case _TransportTier.urbanRail:
+        return idx % 2 == 0 ? '🚇 LRT (RM1.80)' : '🚌 Bus (RM1.50)';
+      case _TransportTier.rapidBus:
+        return '🚌 Rapid Penang (RM1.40)';
+      case _TransportTier.basicBus:
+        return idx % 2 == 0 ? '🚌 Bus (RM3)' : '🚗 Grab (RM10)';
+      case _TransportTier.eastMalaysia:
+        return '🚐 Local Van (RM5)';
+    }
   }
   if (budget == 'moderate') {
-    if (hasLRT) return idx % 2 == 0 ? '🚗 Grab (RM12)' : '🚇 LRT (RM2.50)';
-    return '🚗 Grab (RM15)';
+    switch (tier) {
+      case _TransportTier.urbanRail:
+        return idx % 2 == 0 ? '🚗 Grab (RM12)' : '🚇 LRT (RM2.50)';
+      case _TransportTier.rapidBus:
+        return idx % 2 == 0 ? '🚗 Grab (RM12)' : '🚌 Rapid Penang (RM1.40)';
+      case _TransportTier.basicBus:
+        return '🚗 Grab (RM15)';
+      case _TransportTier.eastMalaysia:
+        return '🚗 Grab (RM18)';
+    }
+  }
+  // luxury
+  if (tier == _TransportTier.eastMalaysia) {
+    return idx % 2 == 0 ? '🚙 Rent-a-Car' : '⛵ Charter Boat';
   }
   return idx % 2 == 0 ? '🚙 Rent-a-Car' : '⭐ Grab Premium';
+}
+
+/// Returns a short human-readable transport summary for the AI itinerary card.
+String getTransportSummary(String budget, String stateId) {
+  final tier = _stateTier(stateId);
+  if (budget == 'budget') {
+    switch (tier) {
+      case _TransportTier.urbanRail:   return 'public bus & LRT/MRT';
+      case _TransportTier.rapidBus:    return 'Rapid Penang bus';
+      case _TransportTier.basicBus:    return 'local bus & Grab';
+      case _TransportTier.eastMalaysia: return 'local van & Grab';
+    }
+  }
+  if (budget == 'moderate') {
+    switch (tier) {
+      case _TransportTier.urbanRail:   return 'Grab & LRT/MRT';
+      case _TransportTier.rapidBus:    return 'Grab & Rapid Penang';
+      case _TransportTier.basicBus:    return 'Grab & local bus';
+      case _TransportTier.eastMalaysia: return 'Grab & local transport';
+    }
+  }
+  // luxury
+  if (tier == _TransportTier.eastMalaysia) return 'car rental & charter boat';
+  return 'car rental & Grab Premium';
 }
 
 // ── Mock itineraries ──────────────────────────────────────────────────────────

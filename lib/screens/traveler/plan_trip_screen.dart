@@ -706,7 +706,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'AI will craft a ${_stateName.isEmpty ? 'Malaysia' : _stateName} itinerary with weather-aware scheduling and '
-                      '${_budget == 'budget' ? 'public transport' : _budget == 'moderate' ? 'Grab & LRT' : 'car rental'} routes.',
+                      '${getTransportSummary(_budget, _stateId)} routes.',
                       style: const TextStyle(fontSize: 11, color: kBlue700),
                     ),
                   ],
