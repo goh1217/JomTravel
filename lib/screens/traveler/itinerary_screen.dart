@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
+import '../../models/attraction_candidate.dart';
 import 'attraction_detail_screen.dart';
 import 'route_map_screen.dart';
+import 'attraction_selection_screen.dart';
+import '../../widgets/places_autocomplete_field.dart';
+import '../../services/places_service.dart';
 
 class ItineraryScreen extends StatefulWidget {
   final TripItinerary itinerary;
@@ -18,6 +24,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   bool _editMode = false;
   final List<bool> _packedClothing = [];
   final List<bool> _packedEssentials = [];
+
+  /// Transport budget (RM) entered by the user on the Transport tab.
+  /// Null means no budget set — colors stay neutral, list still sorts cheapest first.
+  double? _transportBudget;
+  final TextEditingController _transportBudgetCtrl = TextEditingController();
 
   /// Mutable copy of the itinerary's days so the user can add/remove stops.
   late List<_EditableDay> _days;
@@ -41,6 +52,129 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   }
 
   TripItinerary get _itin => widget.itinerary;
+
+  Future<void> _navigateToEditAttractions() async {
+    final docId = widget.itinerary.id;
+    if (docId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot edit: No saved trip ID associated.')),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: Card(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Loading trip details…',
+                    style: TextStyle(fontSize: 13, color: kSlate600)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final docSnap = await FirebaseFirestore.instance.collection('trips').doc(docId).get();
+      if (!mounted) return;
+      Navigator.pop(context); // dismiss loading dialog
+
+      if (!docSnap.exists) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Trip document not found in database.')),
+        );
+        return;
+      }
+
+      final data = docSnap.data()!;
+      final origin = data['origin'] as String? ?? '';
+      final destination = data['destination'] as String? ?? '';
+      final startDate = data['startDate'] as String? ?? '';
+      final endDate = data['endDate'] as String? ?? '';
+      final travelers = (data['travelers'] as num?)?.toInt() ?? 1;
+      final budget = data['budget'] as String? ?? 'moderate';
+      final pace = data['pace'] as String? ?? 'balanced';
+      final dietary = List<String>.from(data['dietary'] ?? []);
+      final interests = List<String>.from(data['interests'] ?? []);
+      final endpoint = data['endpoint'] as String? ?? '';
+      final accommodation = data['accommodation'] as String? ?? '';
+      final arrivalTime = data['arrivalTime'] as String? ?? '';
+      final departureTime = data['departureTime'] as String? ?? '';
+      final totalBudget = (data['totalBudget'] as num?)?.toDouble();
+
+      // Extract existing attractions from the itinerary
+      final candidates = <AttractionCandidate>[];
+      for (final day in widget.itinerary.days) {
+        for (final act in day.activities) {
+          final category = act.type.toLowerCase();
+          final title = act.title;
+          // Skip transit, return-to-accommodation, meal steps
+          if (category.contains('transport') ||
+              category.contains('meal') ||
+              title.toLowerCase().contains('transit') ||
+              title.toLowerCase().contains('return to')) {
+            continue;
+          }
+          if (candidates.any((c) => c.name.toLowerCase() == title.toLowerCase())) {
+            continue;
+          }
+          candidates.add(AttractionCandidate(
+            name: title,
+            location: act.location,
+            estimatedCost: 0.0,
+            duration: act.duration,
+            isCustom: true,
+            category: act.type,
+            description: act.description,
+            isSelected: true,
+          ));
+        }
+      }
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AttractionSelectionScreen(
+            suggestions: candidates,
+            estimatedTransportCostPerTrip: 15.0,
+            transportNote: 'Grab is recommended.',
+            origin: origin,
+            destination: destination,
+            startDate: startDate,
+            endDate: endDate,
+            travelers: travelers,
+            budget: budget,
+            pace: pace,
+            dietary: dietary,
+            interests: interests,
+            userProfile: null,
+            endpoint: endpoint,
+            accommodation: accommodation,
+            arrivalTime: arrivalTime,
+            departureTime: departureTime,
+            totalBudget: totalBudget,
+            existingTripId: docId,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context); // dismiss loading if not already popped
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load trip: $e')),
+        );
+      }
+    }
+  }
 
   void _removeStop(int dayIdx, int actIdx) {
     setState(() {
@@ -67,6 +201,12 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         _days[dayIdx].activities.add(result);
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _transportBudgetCtrl.dispose();
+    super.dispose();
   }
 
   @override
@@ -314,17 +454,16 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: Icon(
-                    _editMode ? Icons.check : Icons.edit_outlined,
+                  icon: const Icon(
+                    Icons.edit_outlined,
                     size: 16,
                   ),
-                  label: Text(_editMode ? 'Done' : 'Edit'),
+                  label: const Text('Edit'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _editMode ? kGreen700 : kBlue700,
-                    side: BorderSide(
-                        color: _editMode ? kGreen500 : kBlue600),
+                    foregroundColor: kBlue700,
+                    side: const BorderSide(color: kBlue600),
                   ),
-                  onPressed: () => setState(() => _editMode = !_editMode),
+                  onPressed: _navigateToEditAttractions,
                 ),
               ),
             ],
@@ -529,9 +668,13 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                               children: [
                                 const Icon(Icons.location_on, size: 11, color: kSlate400),
                                 const SizedBox(width: 4),
-                                Text(act.location,
-                                    style: const TextStyle(
-                                        fontSize: 11, color: kSlate500)),
+                                Expanded(
+                                  child: Text(act.location,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 11, color: kSlate500)),
+                                ),
                                 const SizedBox(width: 12),
                                 const Icon(Icons.access_time, size: 11, color: kSlate400),
                                 const SizedBox(width: 4),
@@ -583,23 +726,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               ),
             );
           }),
-          if (_editMode)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add stop'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: kBlue600,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: () => _addStop(_selectedDay),
-                ),
-              ),
-            ),
+
           // Optimised note
           Container(
             padding: const EdgeInsets.all(12),
@@ -642,7 +769,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   // ── Transport tab ──────────────────────────────────────────────────────────
 
   Widget _buildTransportTab() {
-    final opts = getTransportOptions('moderate', _itin.stateId);
+    final opts = getAllTransportOptions(_itin.stateId)
+      ..sort((a, b) => a.avgCost.compareTo(b.avgCost));
     const tips = [
       {'icon': '🚗', 'title': 'Grab', 'color': kGreen50, 'border': kGreen200,
         'tip': 'Malaysia\'s top ride-hailing app. Download the Grab app and add a Malaysian phone number or payment card.'},
@@ -667,7 +795,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     const Text('🚌', style: TextStyle(fontSize: 20)),
                     const SizedBox(width: 8),
                     const Expanded(
-                      child: Text('Transport Guide',
+                      child: Text('Transport Comparison',
                           style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -676,47 +804,19 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                          color: kBlue100, borderRadius: BorderRadius.circular(8)),
-                      child: const Text('moderate',
+                          color: kSlate100, borderRadius: BorderRadius.circular(8)),
+                      child: const Text('cheapest first',
                           style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
-                              color: kBlue700)),
+                              color: kSlate700)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                ...opts.map((o) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                          color: o.bgColor,
-                          border: Border.all(color: o.borderColor),
-                          borderRadius: BorderRadius.circular(12)),
-                      child: Row(
-                        children: [
-                          Text(o.icon, style: const TextStyle(fontSize: 24)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(o.label,
-                                    style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: o.textColor)),
-                                Text(o.detail,
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        color: o.textColor.withAlpha(180))),
-                              ],
-                            ),
-                          ),
-                          Icon(Icons.check_circle, size: 16, color: o.textColor.withAlpha(153)),
-                        ],
-                      ),
-                    )),
+                _buildBudgetInput(),
+                const SizedBox(height: 12),
+                ..._buildRankedTransportRows(opts),
               ],
             ),
           ),
@@ -813,6 +913,188 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildBudgetInput() {
+    final hasBudget = _transportBudget != null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: kSlate50,
+        border: Border.all(color: kSlate200),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Text('💰', style: TextStyle(fontSize: 18)),
+          const SizedBox(width: 8),
+          const Text('Budget',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: kSlate700)),
+          const SizedBox(width: 8),
+          const Text('RM',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: kSlate500)),
+          const SizedBox(width: 4),
+          Expanded(
+            child: TextField(
+              controller: _transportBudgetCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                hintText: 'e.g. 10',
+                hintStyle: TextStyle(fontSize: 12, color: kSlate400),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(vertical: 10),
+              ),
+              style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: kSlate800),
+              onChanged: (value) {
+                final parsed = double.tryParse(value.trim());
+                setState(() {
+                  _transportBudget = (parsed != null && parsed > 0) ? parsed : null;
+                });
+              },
+            ),
+          ),
+          if (hasBudget)
+            GestureDetector(
+              onTap: () {
+                _transportBudgetCtrl.clear();
+                setState(() => _transportBudget = null);
+              },
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.close, size: 16, color: kSlate500),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildRankedTransportRows(List<TransportOption> opts) {
+    final rows = <Widget>[];
+    for (var i = 0; i < opts.length; i++) {
+      final o = opts[i];
+      final budget = _transportBudget;
+      final within = budget != null && o.avgCost <= budget;
+      final over = budget != null && o.avgCost > budget;
+
+      final Color bg;
+      final Color border;
+      final Color text;
+      if (within) {
+        bg = kGreen50;
+        border = kGreen200;
+        text = kGreen700;
+      } else if (over) {
+        bg = kRed50;
+        border = kRed200;
+        text = kRed700;
+      } else {
+        bg = o.bgColor;
+        border = o.borderColor;
+        text = o.textColor;
+      }
+
+      final isBestValue = i == 0;
+      final avgStr = o.avgCost.toStringAsFixed(o.avgCost >= 10 ? 0 : 2);
+
+      rows.add(Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+            color: bg,
+            border: Border.all(color: border, width: isBestValue ? 1.5 : 1),
+            borderRadius: BorderRadius.circular(12)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(o.icon, style: const TextStyle(fontSize: 24)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(o.label,
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: text)),
+                          ),
+                          if (isBestValue) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: kAmber500,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text('⭐ BEST VALUE',
+                                  style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.4,
+                                      color: Colors.white)),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text('${o.detail} · avg RM $avgStr',
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: text.withAlpha(190))),
+                      if (o.reason.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(o.reason,
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontStyle: FontStyle.italic,
+                                color: text.withAlpha(170))),
+                      ],
+                    ],
+                  ),
+                ),
+                if (budget != null)
+                  Icon(
+                    within ? Icons.check_circle : Icons.error_outline,
+                    size: 18,
+                    color: within ? kGreen600 : kRed600,
+                  ),
+              ],
+            ),
+            if (budget != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                within
+                    ? 'Within your RM ${budget.toStringAsFixed(budget >= 10 ? 0 : 2)} ${o.unit} budget'
+                    : 'Over budget by RM ${(o.avgCost - budget).toStringAsFixed(2)} ${o.unit}',
+                style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: within ? kGreen700 : kRed700),
+              ),
+            ],
+          ],
+        ),
+      ));
+    }
+    return rows;
   }
 
   // ── Docs tab ───────────────────────────────────────────────────────────────
@@ -1076,11 +1358,64 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 // ── Helper ────────────────────────────────────────────────────────────────────
 
 Widget _netImg(String url) {
+  if (url.isEmpty || !url.startsWith('http')) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFE2E8F0), Color(0xFFCBD5E1)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.map_outlined, size: 28, color: Color(0xFF64748B)),
+            SizedBox(height: 4),
+            Text(
+              'Custom Stop',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   return Image.network(
     url,
     fit: BoxFit.cover,
-    errorBuilder: (_, __, ___) =>
-        Container(color: kSlate200, child: const Icon(Icons.image, color: kSlate400)),
+    errorBuilder: (_, __, ___) => Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFE2E8F0), Color(0xFFCBD5E1)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Icon(Icons.image_not_supported_outlined, size: 28, color: Color(0xFF64748B)),
+            SizedBox(height: 4),
+            Text(
+              'No Photo Available',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
     loadingBuilder: (_, child, p) =>
         p == null ? child : Container(color: kSlate100),
   );
@@ -1111,11 +1446,12 @@ class _AddStopSheet extends StatefulWidget {
 
 class _AddStopSheetState extends State<_AddStopSheet> {
   final _titleCtrl = TextEditingController();
-  final _locationCtrl = TextEditingController();
+  String _location = '';
   final _descCtrl = TextEditingController();
   TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
   String _duration = '1h';
   String _type = 'sightseeing';
+  bool _saving = false;
 
   static const _types = [
     'sightseeing', 'food', 'culture', 'nature', 'shopping', 'rest'
@@ -1125,7 +1461,6 @@ class _AddStopSheetState extends State<_AddStopSheet> {
   @override
   void dispose() {
     _titleCtrl.dispose();
-    _locationCtrl.dispose();
     _descCtrl.dispose();
     super.dispose();
   }
@@ -1133,23 +1468,51 @@ class _AddStopSheetState extends State<_AddStopSheet> {
   String _fmtTime(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-  void _save() {
-    if (_titleCtrl.text.trim().isEmpty || _locationCtrl.text.trim().isEmpty) {
+  void _save() async {
+    final title = _titleCtrl.text.trim();
+    if (title.isEmpty || _location.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Name and location required')),
       );
       return;
     }
+
+    setState(() => _saving = true);
+
+    String image = '';
+    double? lat;
+    double? lng;
+    String? placeId;
+
+    try {
+      final placesSvc = PlacesService();
+      final placeInfo = await placesSvc.getPlaceInfo(title, widget.stateId);
+      if (placeInfo != null) {
+        if (placeInfo.photoNames.isNotEmpty) {
+          image = placesSvc.photoUrl(placeInfo.photoNames.first, maxWidth: 400);
+        }
+        lat = placeInfo.lat;
+        lng = placeInfo.lng;
+        placeId = placesSvc.getCachedPlaceId(title, widget.stateId);
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+
     Navigator.pop(
       context,
       Activity(
         time: _fmtTime(_time),
-        title: _titleCtrl.text.trim(),
-        location: _locationCtrl.text.trim(),
+        title: title,
+        location: _location.trim(),
         duration: _duration,
         type: _type,
-        image: 'https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=400',
+        image: image,
         description: _descCtrl.text.trim(),
+        lat: lat,
+        lng: lng,
+        placeId: placeId,
+        city: widget.stateId,
       ),
     );
   }
@@ -1172,88 +1535,103 @@ class _AddStopSheetState extends State<_AddStopSheet> {
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: kSlate800)),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _titleCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _locationCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Location',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.access_time, size: 16),
-                  label: Text(_fmtTime(_time)),
-                  onPressed: () async {
-                    final picked = await showTimePicker(
-                        context: context, initialTime: _time);
-                    if (picked != null) setState(() => _time = picked);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _duration,
-                  items: _durations
-                      .map((d) =>
-                          DropdownMenuItem(value: d, child: Text(d)))
-                      .toList(),
-                  onChanged: (v) =>
-                      setState(() => _duration = v ?? _duration),
-                  decoration: const InputDecoration(
-                    labelText: 'Duration',
-                    border: OutlineInputBorder(),
+          const SizedBox(height: 12),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _titleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Name',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  PlacesAutocompleteField(
+                    label: 'Location / Address',
+                    hint: 'Search exact address',
+                    icon: Icons.location_on,
+                    onSelected: (val) {
+                      setState(() {
+                        _location = val;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.access_time, size: 16),
+                          label: Text(_fmtTime(_time)),
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                                context: context, initialTime: _time);
+                            if (picked != null) setState(() => _time = picked);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _duration,
+                          items: _durations
+                              .map((d) =>
+                                  DropdownMenuItem(value: d, child: Text(d)))
+                              .toList(),
+                          onChanged: (v) =>
+                              setState(() => _duration = v ?? _duration),
+                          decoration: const InputDecoration(
+                            labelText: 'Duration',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: _type,
+                    items: _types
+                        .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                        .toList(),
+                    onChanged: (v) => setState(() => _type = v ?? _type),
+                    decoration: const InputDecoration(
+                      labelText: 'Type',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _descCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Notes (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            initialValue: _type,
-            items: _types
-                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
-                .toList(),
-            onChanged: (v) => setState(() => _type = v ?? _type),
-            decoration: const InputDecoration(
-              labelText: 'Type',
-              border: OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _descCtrl,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Notes (optional)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.check),
-              label: const Text('Add to itinerary'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: kBlue600,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              onPressed: _save,
-            ),
+            child: _saving
+                ? const Center(child: CircularProgressIndicator())
+                : ElevatedButton.icon(
+                    icon: const Icon(Icons.check),
+                    label: const Text('Add to itinerary'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: kBlue600,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: _save,
+                  ),
           ),
         ],
       ),

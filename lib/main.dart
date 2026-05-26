@@ -4,8 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'providers/map_provider.dart';
@@ -16,9 +14,6 @@ import 'screens/admin/admin_dashboard_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Load environment variables
-  await dotenv.load(fileName: ".env");
 
   // Enable latest Android Maps renderer (recommended over legacy renderer)
   final mapsImpl = GoogleMapsFlutterPlatform.instance;
