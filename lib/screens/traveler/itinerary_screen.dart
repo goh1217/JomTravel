@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -272,6 +274,44 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Stop removed')),
     );
+  }
+
+  /// Opens a bottom sheet listing nearby indoor alternatives for the outdoor
+  /// activity at `_days[dayIdx].activities[actIdx]`. Selecting one swaps it
+  /// into the day's plan (in-memory only — matches the existing edit flow).
+  Future<void> _openIndoorSwapSheet(int dayIdx, int actIdx) async {
+    final current = _days[dayIdx].activities[actIdx];
+    if (current.lat == null || current.lng == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text(
+                'Cannot suggest alternatives — this stop has no coordinates.')),
+      );
+      return;
+    }
+
+    final replacement = await showModalBottomSheet<Activity>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _IndoorSwapSheet(originalActivity: current),
+    );
+
+    if (replacement != null && mounted) {
+      setState(() {
+        // Preserve the original scheduled time so the day's flow doesn't break.
+        _days[dayIdx].activities[actIdx] = replacement.copyWith(
+          time: current.time,
+          activityType: 'indoor',
+        );
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Swapped to ${replacement.title}.')),
+      );
+    }
   }
 
   Future<void> _addStop(int dayIdx) async {
@@ -810,30 +850,35 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                         ),
                       ),
                       if (showRainWarn)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          decoration: const BoxDecoration(
-                            color: kAmber50,
-                            border: Border(
-                                bottom: BorderSide(color: kAmber200)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.warning_amber_rounded,
-                                  size: 14, color: kAmber700),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  'Outdoor stop · ${dayRain.round()}% rain forecast — consider rescheduling.',
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      color: kAmber800,
-                                      fontWeight: FontWeight.w500),
+                        InkWell(
+                          onTap: () => _openIndoorSwapSheet(_selectedDay, i),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
+                            decoration: const BoxDecoration(
+                              color: kAmber50,
+                              border: Border(
+                                  bottom: BorderSide(color: kAmber200)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.warning_amber_rounded,
+                                    size: 14, color: kAmber700),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Outdoor stop · ${dayRain.round()}% rain forecast — tap to find an indoor alternative.',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        color: kAmber800,
+                                        fontWeight: FontWeight.w500),
+                                  ),
                                 ),
-                              ),
-                            ],
+                                const Icon(Icons.swap_horiz,
+                                    size: 14, color: kAmber700),
+                              ],
+                            ),
                           ),
                         ),
                       Padding(
@@ -1906,4 +1951,258 @@ class _AddStopSheetState extends State<_AddStopSheet> {
       ),
     );
   }
+}
+
+// ── Indoor swap sheet ────────────────────────────────────────────────────────
+
+/// Bottom sheet that fetches nearby places via Places API, keeps only ones
+/// classified as indoor, and lets the traveler swap a rain-flagged outdoor
+/// stop for the nearest indoor alternative.
+class _IndoorSwapSheet extends StatefulWidget {
+  final Activity originalActivity;
+  const _IndoorSwapSheet({required this.originalActivity});
+
+  @override
+  State<_IndoorSwapSheet> createState() => _IndoorSwapSheetState();
+}
+
+class _IndoorSwapSheetState extends State<_IndoorSwapSheet> {
+  bool _loading = true;
+  String? _error;
+  List<_RankedAlt> _alternatives = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    final orig = widget.originalActivity;
+    try {
+      final results = await PlacesService()
+              .searchNearbyPlaces(orig.lat!, orig.lng!, radius: 5000) ??
+          const <Activity>[];
+
+      final ranked = <_RankedAlt>[];
+      for (final r in results) {
+        if (r.lat == null || r.lng == null) continue;
+        if (r.title.trim().toLowerCase() == orig.title.trim().toLowerCase()) {
+          continue;
+        }
+        final classified = classifyActivityType(
+          type: r.type,
+          title: r.title,
+          description: r.description,
+        );
+        if (classified != 'indoor') continue;
+
+        final km = _haversineKm(orig.lat!, orig.lng!, r.lat!, r.lng!);
+        ranked.add(_RankedAlt(activity: r, distanceKm: km));
+      }
+      ranked.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _alternatives = ranked.take(5).toList();
+          if (_alternatives.isEmpty) {
+            _error =
+                'No indoor alternatives found within 5 km. Try editing the day manually.';
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Could not load alternatives: $e';
+        });
+      }
+    }
+  }
+
+  static double _haversineKm(double lat1, double lng1, double lat2, double lng2) {
+    const earthKm = 6371.0;
+    double toRad(double v) => v * math.pi / 180.0;
+    final dLat = toRad(lat2 - lat1);
+    final dLng = toRad(lng2 - lng1);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(toRad(lat1)) *
+            math.cos(toRad(lat2)) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthKm * c;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orig = widget.originalActivity;
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: kAmber50,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.umbrella, color: kAmber700, size: 18),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Indoor alternatives',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: kSlate800),
+                    ),
+                    Text(
+                      'Nearest sheltered stops to ${orig.title}',
+                      style: const TextStyle(
+                          fontSize: 11, color: kSlate500),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error != null && _alternatives.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: kSlate500, fontSize: 12),
+              ),
+            )
+          else
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _alternatives.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final r = _alternatives[i];
+                  final a = r.activity;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.pop(context, a),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: i == 0 ? kBlue50 : Colors.white,
+                        border: Border.all(
+                            color: i == 0 ? kBlue200 : kSlate200,
+                            width: i == 0 ? 1.4 : 1),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: activityTypeBg(a.type),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.home_work_outlined,
+                                size: 20, color: kSlate700),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        a.title,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: kSlate800),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (i == 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: kBlue600,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          'CLOSEST',
+                                          style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.5),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  a.location.isEmpty
+                                      ? '${r.distanceKm.toStringAsFixed(1)} km away'
+                                      : '${a.location} · ${r.distanceKm.toStringAsFixed(1)} km',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: kSlate500),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: kSlate400),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep original stop'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RankedAlt {
+  final Activity activity;
+  final double distanceKm;
+  const _RankedAlt({required this.activity, required this.distanceKm});
 }
