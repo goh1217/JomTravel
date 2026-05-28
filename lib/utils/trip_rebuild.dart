@@ -111,10 +111,14 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
           ))
       .toList();
 
+  // Detect state from destination text so transport options are filtered correctly
+  final resolvedDestination = tripSummary['destination']?.toString() ?? destination;
+  final detectedStateId = detectStateId(resolvedDestination);
+
   return TripItinerary(
     id: doc['id'] as String?,
-    destination: tripSummary['destination']?.toString() ?? destination,
-    stateId: 'custom',
+    destination: resolvedDestination,
+    stateId: detectedStateId,
     coverImage: coverImage,
     weatherTemp: '30°C',
     weatherCondition: 'Tropical',

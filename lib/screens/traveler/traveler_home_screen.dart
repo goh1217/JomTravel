@@ -10,7 +10,10 @@ import 'my_trips_screen.dart';
 import 'plan_trip_screen.dart';
 
 class TravelerHomeScreen extends StatelessWidget {
-  const TravelerHomeScreen({super.key});
+  /// Called with the target tab index when a "Plan Trip" shortcut is tapped.
+  /// When null the screen falls back to pushing a standalone PlanTripScreen.
+  final void Function(int)? onSwitchTab;
+  const TravelerHomeScreen({super.key, this.onSwitchTab});
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +28,7 @@ class TravelerHomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _HeroSection(userName: userName),
-              _ContentSection(userName: userName),
+              _ContentSection(userName: userName, onSwitchTab: onSwitchTab),
             ],
           ),
         ),
@@ -154,7 +157,8 @@ class _StatCard extends StatelessWidget {
 
 class _ContentSection extends StatelessWidget {
   final String userName;
-  const _ContentSection({required this.userName});
+  final void Function(int)? onSwitchTab;
+  const _ContentSection({required this.userName, this.onSwitchTab});
 
   @override
   Widget build(BuildContext context) {
@@ -166,13 +170,13 @@ class _ContentSection extends StatelessWidget {
           const SizedBox(height: 16),
           _WeatherAlert(),
           const SizedBox(height: 16),
-          _TripsSection(),
+          _TripsSection(onSwitchTab: onSwitchTab),
           const SizedBox(height: 16),
           _TrendingSection(),
           const SizedBox(height: 16),
-          _PlanByState(),
+          _PlanByState(onSwitchTab: onSwitchTab),
           const SizedBox(height: 16),
-          _PlanCTA(),
+          _PlanCTA(onSwitchTab: onSwitchTab),
           const SizedBox(height: 24),
         ],
       ),
@@ -227,6 +231,17 @@ class _WeatherAlert extends StatelessWidget {
 // ── My Trips ──────────────────────────────────────────────────────────────────
 
 class _TripsSection extends StatelessWidget {
+  final void Function(int)? onSwitchTab;
+  const _TripsSection({this.onSwitchTab});
+
+  void _goToPlan(BuildContext context) {
+    if (onSwitchTab != null) {
+      onSwitchTab!(1);
+    } else {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const PlanTripScreen()));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -260,8 +275,7 @@ class _TripsSection extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 GestureDetector(
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const PlanTripScreen())),
+                  onTap: () => _goToPlan(context),
                   child: const Row(
                     children: [
                       Text('Plan New',
@@ -325,8 +339,7 @@ class _TripsSection extends StatelessWidget {
 
   Widget _buildEmptyTrips(BuildContext context) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => const PlanTripScreen())),
+      onTap: () => _goToPlan(context),
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -610,6 +623,9 @@ class _TrendingCard extends StatelessWidget {
 // ── Plan by State ─────────────────────────────────────────────────────────────
 
 class _PlanByState extends StatelessWidget {
+  final void Function(int)? onSwitchTab;
+  const _PlanByState({this.onSwitchTab});
+
   static const _states = [
     {'id': 'kuala-lumpur', 'name': 'KL', 'emoji': '🏙️'},
     {'id': 'penang', 'name': 'Penang', 'emoji': '🎨'},
@@ -637,10 +653,14 @@ class _PlanByState extends StatelessWidget {
           childAspectRatio: 1.2,
           children: _states
               .map((s) => GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const PlanTripScreen()),
-                    ),
+                    onTap: () {
+                      if (onSwitchTab != null) {
+                        onSwitchTab!(1);
+                      } else {
+                        Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => const PlanTripScreen()));
+                      }
+                    },
                     child: Container(
                       decoration: BoxDecoration(
                         color: Colors.white,
@@ -672,11 +692,20 @@ class _PlanByState extends StatelessWidget {
 // ── Plan CTA ──────────────────────────────────────────────────────────────────
 
 class _PlanCTA extends StatelessWidget {
+  final void Function(int)? onSwitchTab;
+  const _PlanCTA({this.onSwitchTab});
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => const PlanTripScreen())),
+      onTap: () {
+        if (onSwitchTab != null) {
+          onSwitchTab!(1);
+        } else {
+          Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const PlanTripScreen()));
+        }
+      },
       child: Container(
         decoration: BoxDecoration(
           gradient: const LinearGradient(
