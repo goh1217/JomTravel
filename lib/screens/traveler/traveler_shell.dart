@@ -16,11 +16,13 @@ class TravelerShell extends StatefulWidget {
 class _TravelerShellState extends State<TravelerShell> {
   int _currentIndex = 0;
 
-  static const _screens = <Widget>[
-    TravelerHomeScreen(),
-    PlanTripScreen(),
-    CommunityScreen(),
-    ProfileScreen(),
+  void _switchTab(int index) => setState(() => _currentIndex = index);
+
+  List<Widget> get _screens => [
+    TravelerHomeScreen(onSwitchTab: _switchTab),
+    const PlanTripScreen(),
+    const CommunityScreen(),
+    const ProfileScreen(),
   ];
 
   static const _titles = <String>['Home', 'Plan Trip', 'Community', 'Profile'];

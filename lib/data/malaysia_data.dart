@@ -282,6 +282,47 @@ const kMalaysiaStates = <MalaysiaState>[
   MalaysiaState('putrajaya', 'Putrajaya', '🕌', 'Federal Territory', 'Pink Mosque, Gardens'),
 ];
 
+// ── State detection ───────────────────────────────────────────────────────────
+
+/// Detects the Malaysian state ID from a free-text string (destination, address, etc.).
+/// Returns a known stateId from [kMalaysiaStates] or `'custom'` if no match is found.
+String detectStateId(String text) {
+  final lower = text.toLowerCase();
+
+  // Ordered from most-specific to least so substrings don't shadow longer matches.
+  const _keywords = <String, List<String>>{
+    'kuala-lumpur':    ['kuala lumpur', ' kl ', 'kl,', 'federal territory', 'klcc', 'chow kit',
+                        'bukit bintang', 'bangsar', 'mont kiara', 'petaling jaya'],
+    'selangor':        ['selangor', 'shah alam', 'subang', 'klang', 'sepang', 'cyberjaya',
+                        'putrajaya', 'sunway', 'puchong', 'kajang', 'rawang'],
+    'penang':          ['penang', 'pulau pinang', 'george town', 'georgetown', 'butterworth',
+                        'batu ferringhi', 'gurney', 'tanjung bungah'],
+    'johor':           ['johor', 'johor bahru', 'jb', ' jb,', 'desaru', 'batu pahat',
+                        'muar', 'kluang', 'mersing', 'pontian', 'iskandar'],
+    'perak':           ['perak', 'ipoh', 'taiping', 'teluk intan', 'cameron'],
+    'pahang':          ['pahang', 'cameron highlands', 'genting', 'kuantan', 'bentong',
+                        'jerantut', 'raub', 'temerloh'],
+    'kedah':           ['kedah', 'langkawi', 'alor setar', 'alor star', 'sungai petani',
+                        'kulim', 'baling'],
+    'kelantan':        ['kelantan', 'kota bharu', 'kota baru', 'rantau panjang'],
+    'terengganu':      ['terengganu', 'redang', 'perhentian', 'kuala terengganu', 'dungun'],
+    'melaka':          ['melaka', 'malacca', 'jonker', 'ayer keroh'],
+    'negeri-sembilan': ['negeri sembilan', 'seremban', 'port dickson', 'nilai'],
+    'sabah':           ['sabah', 'kota kinabalu', 'kk', ' kk,', 'sandakan', 'tawau',
+                        'lahad datu', 'sipadan', 'kinabalu'],
+    'sarawak':         ['sarawak', 'kuching', 'miri', 'bintulu', 'sibu', 'mulu'],
+    'perlis':          ['perlis', 'kangar', 'wang kelian'],
+    'putrajaya':       ['putrajaya', 'pink mosque', 'precinct'],
+  };
+
+  for (final entry in _keywords.entries) {
+    for (final kw in entry.value) {
+      if (lower.contains(kw)) return entry.key;
+    }
+  }
+  return 'custom';
+}
+
 // ── Transport options ─────────────────────────────────────────────────────────
 
 List<TransportOption> getTransportOptions(String budget, String stateId) {

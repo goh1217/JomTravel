@@ -1,11 +1,13 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../models/app_user.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final GoogleSignIn _googleSignIn = GoogleSignIn();
 
   AppUser? _currentUser;
   AppUser? get currentUser => _currentUser;
@@ -97,6 +99,43 @@ class AuthService extends ChangeNotifier {
 
   Future<void> login(String email, String password) async {
     await _auth.signInWithEmailAndPassword(email: email, password: password);
+  }
+
+  /// Signs in (or registers) with Google.
+  /// Returns the [AppUser] on success; throws on failure.
+  Future<AppUser?> signInWithGoogle() async {
+    final googleUser = await _googleSignIn.signIn();
+    if (googleUser == null) return null; // user cancelled
+
+    final googleAuth = await googleUser.authentication;
+    final credential = GoogleAuthProvider.credential(
+      accessToken: googleAuth.accessToken,
+      idToken: googleAuth.idToken,
+    );
+
+    final userCred = await _auth.signInWithCredential(credential);
+    final firebaseUser = userCred.user;
+    if (firebaseUser == null) return null;
+
+    // Create Firestore profile on first sign-in
+    final docRef = _firestore.collection('users').doc(firebaseUser.uid);
+    final docSnap = await docRef.get();
+    if (!docSnap.exists) {
+      await docRef.set({
+        'uid': firebaseUser.uid,
+        'name': firebaseUser.displayName ?? googleUser.displayName ?? 'Traveler',
+        'email': firebaseUser.email ?? googleUser.email,
+        'nationality': 'Malaysian',
+        'dietaryPreference': 'None',
+        'role': 'traveler',
+        'isSuspended': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+
+    _currentUser = await getCurrentUserProfile(firebaseUser.uid);
+    notifyListeners();
+    return _currentUser;
   }
 
   Future<void> logout() async {

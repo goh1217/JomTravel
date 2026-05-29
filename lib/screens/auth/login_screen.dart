@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_error_messages.dart';
 import '../../services/auth_service.dart';
-import '../traveler/traveler_home_screen.dart';
+import '../traveler/traveler_shell.dart';
 import '../business/business_dashboard_screen.dart';
 import '../admin/admin_dashboard_screen.dart';
 import 'traveler_register_screen.dart';
@@ -82,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen>
               if (userProfile.role == 'traveler') {
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(builder: (_) => const TravelerHomeScreen()),
+                  MaterialPageRoute(builder: (_) => const TravelerShell()),
                   (route) => false,
                 );
               } else if (userProfile.role == 'business_owner') {
@@ -105,6 +105,49 @@ class _LoginScreenState extends State<LoginScreen>
               await FirebaseAuth.instance.signOut();
             }
           }
+        }
+      }
+    } catch (e) {
+      if (mounted) _showSnackBar(authErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    setState(() => _isLoading = true);
+    try {
+      final authService = Provider.of<AuthService>(context, listen: false);
+      final appUser = await authService.signInWithGoogle();
+      if (appUser == null) return; // cancelled by user
+
+      if (!mounted) return;
+
+      if (appUser.isSuspended) {
+        await authService.logout();
+        if (mounted) _showSnackBar('Your account has been suspended. Contact support.');
+        return;
+      }
+
+      if (mounted) {
+        if (appUser.role == 'traveler') {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const TravelerShell()),
+            (route) => false,
+          );
+        } else if (appUser.role == 'business_owner') {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const BusinessDashboardScreen()),
+            (route) => false,
+          );
+        } else if (appUser.role == 'admin') {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+            (route) => false,
+          );
         }
       }
     } catch (e) {
@@ -433,6 +476,8 @@ class _LoginScreenState extends State<LoginScreen>
               onPressed: _isLoading ? null : _handleLogin,
             ),
 
+            const SizedBox(height: 14),
+            _GoogleButton(onPressed: _isLoading ? null : _handleGoogleSignIn),
             const SizedBox(height: 26),
             _OrDivider(),
             const SizedBox(height: 18),
@@ -853,6 +898,64 @@ class _RegisterTile extends StatelessWidget {
               Icon(Icons.arrow_outward_rounded,
                   size: 16, color: _teal.withAlpha(220)),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoogleButton extends StatelessWidget {
+  final VoidCallback? onPressed;
+  const _GoogleButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(40),
+          onTap: onPressed,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(40),
+              border: Border.all(color: _mist, width: 1.4),
+              boxShadow: [
+                BoxShadow(
+                  color: _ink.withAlpha(10),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Google 'G' logo using coloured text
+                RichText(
+                  text: const TextSpan(
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    children: [
+                      TextSpan(text: 'G', style: TextStyle(color: Color(0xFF4285F4))),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Continue with Google',
+                  style: TextStyle(
+                    color: _ink.withAlpha(200),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
