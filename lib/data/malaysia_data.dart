@@ -324,27 +324,58 @@ List<TransportOption> getTransportOptions(String budget, String stateId) {
   ];
 }
 
+/// Estimates Grab fare in RM given an average trip distance in km.
+/// Formula: base RM 2.00 + RM 0.55–0.75/km, minimum RM 5.
+({double min, double max}) grabFareEstimate(double avgDistanceKm) {
+  final min = (2.0 + avgDistanceKm * 0.55).clamp(5.0, 60.0);
+  final max = (2.0 + avgDistanceKm * 0.75).clamp(8.0, 80.0);
+  return (min: min, max: max);
+}
+
+/// Estimates Grab Premium fare in RM given an average trip distance in km.
+/// Formula: base RM 4.00 + RM 0.90–1.30/km, minimum RM 12.
+({double min, double max}) grabPremiumFareEstimate(double avgDistanceKm) {
+  final min = (4.0 + avgDistanceKm * 0.90).clamp(12.0, 100.0);
+  final max = (4.0 + avgDistanceKm * 1.30).clamp(18.0, 140.0);
+  return (min: min, max: max);
+}
+
 /// Flat list of every transport mode available in [stateId] with numeric
 /// cost ranges. Used by the budget-aware transport comparison UI so options
 /// can be sorted, badged and color-coded against the user's RM budget.
-List<TransportOption> getAllTransportOptions(String stateId) {
+///
+/// [avgDistanceKm] is the estimated average distance between stops in the
+/// itinerary, used to compute Grab fare dynamically. Defaults to 10 km.
+List<TransportOption> getAllTransportOptions(String stateId, {double avgDistanceKm = 10.0}) {
   final hasLRT = ['kuala-lumpur', 'selangor'].contains(stateId);
-  final hasBRT = ['kuala-lumpur', 'selangor', 'penang'].contains(stateId);
+  final hasRapidKL = ['kuala-lumpur', 'selangor'].contains(stateId);
   final isPenang = stateId == 'penang';
+  final isJohor = stateId == 'johor';
+
+  // Grab fare estimated from distance
+  final grab = grabFareEstimate(avgDistanceKm);
+  final grabMin = grab.min.round();
+  final grabMax = grab.max.round();
+  final grabPrem = grabPremiumFareEstimate(avgDistanceKm);
+  final grabPremMin = grabPrem.min.round();
+  final grabPremMax = grabPrem.max.round();
+  final grabDistLabel = '~${avgDistanceKm.round()} km avg';
 
   return [
-    const TransportOption(
-      icon: '🚌',
-      label: 'RapidKL Bus',
-      detail: 'RM 1.00–2.50 / ride',
-      bgColor: kGreen50,
-      textColor: kGreen700,
-      borderColor: kGreen200,
-      minCost: 1.0,
-      maxCost: 2.5,
-      unit: 'per ride',
-      reason: 'Cheapest urban option · Touch \'n Go accepted',
-    ),
+    // ── Budget public transit (state-specific) ──────────────────────────
+    if (hasRapidKL)
+      const TransportOption(
+        icon: '🚌',
+        label: 'RapidKL Bus',
+        detail: 'RM 1.00–2.50 / ride',
+        bgColor: kGreen50,
+        textColor: kGreen700,
+        borderColor: kGreen200,
+        minCost: 1.0,
+        maxCost: 2.5,
+        unit: 'per ride',
+        reason: 'Cheapest urban option · Touch \'n Go accepted',
+      ),
     if (isPenang)
       const TransportOption(
         icon: '🚌',
@@ -358,6 +389,33 @@ List<TransportOption> getAllTransportOptions(String stateId) {
         unit: 'per ride',
         reason: 'Island-wide coverage at budget fares',
       ),
+    if (isJohor)
+      const TransportOption(
+        icon: '🚌',
+        label: 'Causeway Link / Mutiara Bus',
+        detail: 'RM 1.50–4.00 / ride',
+        bgColor: kAmber50,
+        textColor: kAmber700,
+        borderColor: kAmber200,
+        minCost: 1.5,
+        maxCost: 4.0,
+        unit: 'per ride',
+        reason: 'Main public bus network in JB',
+      ),
+    if (!hasRapidKL && !isPenang && !isJohor)
+      const TransportOption(
+        icon: '🚌',
+        label: 'Express Bus',
+        detail: 'RM 3–8 / trip',
+        bgColor: kAmber50,
+        textColor: kAmber700,
+        borderColor: kAmber200,
+        minCost: 3.0,
+        maxCost: 8.0,
+        unit: 'per trip',
+        reason: 'Reaches towns without rail service',
+      ),
+    // ── Rail (where available) ──────────────────────────────────────────
     if (hasLRT)
       const TransportOption(
         icon: '🚇',
@@ -371,42 +429,30 @@ List<TransportOption> getAllTransportOptions(String stateId) {
         unit: 'per trip',
         reason: 'Fastest way to skip city traffic',
       ),
-    if (!hasLRT && !hasBRT)
-      const TransportOption(
-        icon: '🚌',
-        label: 'Express Bus',
-        detail: 'RM 3–8 / trip',
-        bgColor: kAmber50,
-        textColor: kAmber700,
-        borderColor: kAmber200,
-        minCost: 3.0,
-        maxCost: 8.0,
-        unit: 'per trip',
-        reason: 'Reaches towns LRT doesn\'t serve',
-      ),
-    const TransportOption(
+    // ── Grab (distance-estimated) ───────────────────────────────────────
+    TransportOption(
       icon: '🚗',
       label: 'Grab',
-      detail: 'RM 8–25 / ride',
+      detail: 'RM $grabMin–$grabMax / ride',
       bgColor: kAmber50,
       textColor: kAmber700,
       borderColor: kAmber200,
-      minCost: 8.0,
-      maxCost: 25.0,
+      minCost: grabMin.toDouble(),
+      maxCost: grabMax.toDouble(),
       unit: 'per ride',
-      reason: 'Door-to-door, no transfers',
+      reason: 'Door-to-door, no transfers · est. $grabDistLabel',
     ),
-    const TransportOption(
+    TransportOption(
       icon: '⭐',
       label: 'Grab Premium',
-      detail: 'RM 25–60 / ride',
-      bgColor: Color(0xFFFFF7ED),
+      detail: 'RM $grabPremMin–$grabPremMax / ride',
+      bgColor: const Color(0xFFFFF7ED),
       textColor: kOrange700,
-      borderColor: Color(0xFFFED7AA),
-      minCost: 25.0,
-      maxCost: 60.0,
+      borderColor: const Color(0xFFFED7AA),
+      minCost: grabPremMin.toDouble(),
+      maxCost: grabPremMax.toDouble(),
       unit: 'per ride',
-      reason: 'Larger / nicer cars for groups & luggage',
+      reason: 'Larger / nicer cars for groups & luggage · est. $grabDistLabel',
     ),
     const TransportOption(
       icon: '🚙',

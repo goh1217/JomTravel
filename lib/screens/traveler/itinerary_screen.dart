@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -768,10 +770,42 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
   }
 
+  // ── Haversine distance helper ───────────────────────────────────────────────
+
+  /// Returns distance in km between two lat/lng points.
+  double _haversineKm(double lat1, double lng1, double lat2, double lng2) {
+    const r = 6371.0;
+    final dLat = (lat2 - lat1) * math.pi / 180;
+    final dLng = (lng2 - lng1) * math.pi / 180;
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * math.pi / 180) *
+            math.cos(lat2 * math.pi / 180) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
+
+  /// Average distance between consecutive activities that have coordinates.
+  double _avgActivityDistanceKm() {
+    final points = _itin.days
+        .expand((d) => d.activities)
+        .where((a) => a.lat != null && a.lng != null)
+        .toList();
+    if (points.length < 2) return 10.0; // fallback
+    double total = 0;
+    for (var i = 0; i < points.length - 1; i++) {
+      total += _haversineKm(
+        points[i].lat!, points[i].lng!,
+        points[i + 1].lat!, points[i + 1].lng!,
+      );
+    }
+    return (total / (points.length - 1)).clamp(2.0, 50.0);
+  }
+
   // ── Transport tab ──────────────────────────────────────────────────────────
 
   Widget _buildTransportTab() {
-    final opts = getAllTransportOptions(_itin.stateId)
+    final opts = getAllTransportOptions(_itin.stateId, avgDistanceKm: _avgActivityDistanceKm())
       ..sort((a, b) => a.avgCost.compareTo(b.avgCost));
     const tips = [
       {'icon': '🚗', 'title': 'Grab', 'color': kGreen50, 'border': kGreen200,
