@@ -7,7 +7,9 @@ import '../models/app_user.dart';
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    clientId: '964815772839-go27mk39de7updfik0jtpda7423on23k.apps.googleusercontent.com',
+  );
 
   AppUser? _currentUser;
   AppUser? get currentUser => _currentUser;
