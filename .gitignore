@@ -104,3 +104,4 @@ linux/flutter/ephemeral/
 macos/Flutter/Flutter.framework
 macos/Flutter/Flutter-Debug.xcconfig
 macos/Flutter/Flutter-Release.xcconfig
+macos/Flutter/GeneratedPluginRegistrant.swift
