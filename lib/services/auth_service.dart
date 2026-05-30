@@ -7,9 +7,14 @@ import '../models/app_user.dart';
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    clientId: '964815772839-go27mk39de7updfik0jtpda7423on23k.apps.googleusercontent.com',
-  );
+  // Web needs clientId; Android/iOS uses serverClientId to get an idToken
+  // that Firebase Auth can verify.
+  static const _webClientId =
+      '964815772839-go27mk39de7updfik0jtpda7423on23k.apps.googleusercontent.com';
+
+  final GoogleSignIn _googleSignIn = kIsWeb
+      ? GoogleSignIn(clientId: _webClientId)
+      : GoogleSignIn(serverClientId: _webClientId);
 
   AppUser? _currentUser;
   AppUser? get currentUser => _currentUser;
