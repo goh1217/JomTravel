@@ -32,12 +32,15 @@ class MyTripsScreen extends StatelessWidget {
                       builder: (context, snap) {
                         if (snap.connectionState == ConnectionState.waiting) {
                           return const Center(
-                              child: CircularProgressIndicator());
+                            child: CircularProgressIndicator(),
+                          );
                         }
                         if (snap.hasError) {
                           return Center(
-                            child: Text('Error: ${snap.error}',
-                                style: const TextStyle(color: kSlate500)),
+                            child: Text(
+                              'Error: ${snap.error}',
+                              style: const TextStyle(color: kSlate500),
+                            ),
                           );
                         }
                         final docs = snap.data?.docs ?? [];
@@ -45,23 +48,31 @@ class MyTripsScreen extends StatelessWidget {
 
                         // Sort by createdAt descending in memory
                         final sortedDocs =
-                            List<QueryDocumentSnapshot>.from(docs)
-                              ..sort((a, b) {
-                                final aTime = (a.data()
-                                        as Map<String, dynamic>)['createdAt']
-                                    as Timestamp?;
-                                final bTime = (b.data()
-                                        as Map<String, dynamic>)['createdAt']
-                                    as Timestamp?;
-                                if (aTime == null && bTime == null) return 0;
-                                if (aTime == null) return 1;
-                                if (bTime == null) return -1;
-                                return bTime.compareTo(aTime);
-                              });
+                            List<QueryDocumentSnapshot>.from(docs)..sort((
+                              a,
+                              b,
+                            ) {
+                              final aTime =
+                                  (a.data()
+                                          as Map<String, dynamic>)['createdAt']
+                                      as Timestamp?;
+                              final bTime =
+                                  (b.data()
+                                          as Map<String, dynamic>)['createdAt']
+                                      as Timestamp?;
+                              if (aTime == null && bTime == null) return 0;
+                              if (aTime == null) return 1;
+                              if (bTime == null) return -1;
+                              return bTime.compareTo(aTime);
+                            });
 
                         final trips = sortedDocs
-                            .map((d) => TripCardInfo.fromFirestore(
-                                d.id, d.data() as Map<String, dynamic>))
+                            .map(
+                              (d) => TripCardInfo.fromFirestore(
+                                d.id,
+                                d.data() as Map<String, dynamic>,
+                              ),
+                            )
                             .toList();
 
                         return ListView.separated(
@@ -105,8 +116,11 @@ class MyTripsScreen extends StatelessWidget {
                     color: Colors.white.withAlpha(30),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.chevron_left,
-                      color: Colors.white, size: 22),
+                  child: const Icon(
+                    Icons.chevron_left,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -114,24 +128,31 @@ class MyTripsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('My Trips 🇲🇾',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold)),
-                    Text('Your AI-generated itineraries',
-                        style: TextStyle(
-                            color: Color(0xFF94A3B8), fontSize: 11)),
+                    Text(
+                      'My Trips 🇲🇾',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Your AI-generated itineraries',
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                    ),
                   ],
                 ),
               ),
               GestureDetector(
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(
-                        builder: (_) => const PlanTripScreen())),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const PlanTripScreen()),
+                ),
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: kBlue600,
                     borderRadius: BorderRadius.circular(12),
@@ -140,11 +161,14 @@ class MyTripsScreen extends StatelessWidget {
                     children: [
                       Icon(Icons.add, color: Colors.white, size: 14),
                       SizedBox(width: 4),
-                      Text('Plan New',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Plan New',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -170,15 +194,21 @@ class MyTripsScreen extends StatelessWidget {
                 color: kBlue50,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child:
-                  const Icon(Icons.flight_takeoff, size: 36, color: kBlue600),
+              child: const Icon(
+                Icons.flight_takeoff,
+                size: 36,
+                color: kBlue600,
+              ),
             ),
             const SizedBox(height: 20),
-            const Text('No trips yet',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: kSlate800)),
+            const Text(
+              'No trips yet',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: kSlate800,
+              ),
+            ),
             const SizedBox(height: 8),
             const Text(
               'Create your first AI-powered Malaysia itinerary!',
@@ -187,17 +217,22 @@ class MyTripsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const PlanTripScreen())),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PlanTripScreen()),
+              ),
               icon: const Icon(Icons.auto_awesome, size: 18),
               label: const Text('Plan your first trip'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: kBlue600,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 24, vertical: 14),
+                  horizontal: 24,
+                  vertical: 14,
+                ),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ],
@@ -215,9 +250,11 @@ String _extractStateId(String destination) {
   if (lower.contains('terengganu')) return 'terengganu';
   if (lower.contains('pahang') || lower.contains('cameron')) return 'pahang';
   if (lower.contains('johor')) return 'johor';
-  if (lower.contains('sabah') || lower.contains('kota kinabalu')) return 'sabah';
+  if (lower.contains('sabah') || lower.contains('kota kinabalu'))
+    return 'sabah';
   if (lower.contains('sarawak') || lower.contains('kuching')) return 'sarawak';
-  if (lower.contains('penang') || lower.contains('pulau pinang')) return 'penang';
+  if (lower.contains('penang') || lower.contains('pulau pinang'))
+    return 'penang';
   if (lower.contains('melaka') || lower.contains('malacca')) return 'melaka';
   if (lower.contains('kedah') || lower.contains('langkawi')) return 'kedah';
   if (lower.contains('perlis')) return 'perlis';
@@ -273,8 +310,9 @@ class _TripHistoryCard extends StatelessWidget {
     DateTime start;
     try {
       start = DateTime.parse(
-          (info.rawDoc['startDate'] as String?) ??
-              DateTime.now().toIso8601String());
+        (info.rawDoc['startDate'] as String?) ??
+            DateTime.now().toIso8601String(),
+      );
     } catch (_) {
       start = DateTime.now();
     }
@@ -323,8 +361,10 @@ class _TripHistoryCard extends StatelessWidget {
               children: [
                 CircularProgressIndicator(),
                 SizedBox(height: 16),
-                Text('Loading your trip…',
-                    style: TextStyle(fontSize: 13, color: kSlate600)),
+                Text(
+                  'Loading your trip…',
+                  style: TextStyle(fontSize: 13, color: kSlate600),
+                ),
               ],
             ),
           ),
@@ -342,15 +382,16 @@ class _TripHistoryCard extends StatelessWidget {
         Navigator.push(
           context,
           MaterialPageRoute(
-              builder: (_) => ItineraryScreen(itinerary: itinerary)),
+            builder: (_) => ItineraryScreen(itinerary: itinerary),
+          ),
         );
       }
     } catch (e) {
       if (context.mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load trip: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to load trip: $e')));
       }
     }
   }
@@ -366,9 +407,10 @@ class _TripHistoryCard extends StatelessWidget {
           border: Border.all(color: kSlate100),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x0D000000),
-                blurRadius: 8,
-                offset: Offset(0, 3))
+              color: Color(0x0D000000),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
           ],
         ),
         child: ClipRRect(
@@ -386,9 +428,13 @@ class _TripHistoryCard extends StatelessWidget {
                       info.coverImageUrl,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(
-                          color: kSlate200,
-                          child: const Icon(Icons.landscape,
-                              color: kSlate400, size: 36)),
+                        color: kSlate200,
+                        child: const Icon(
+                          Icons.landscape,
+                          color: kSlate400,
+                          size: 36,
+                        ),
+                      ),
                       loadingBuilder: (_, child, p) =>
                           p == null ? child : Container(color: kSlate100),
                     ),
@@ -413,19 +459,19 @@ class _TripHistoryCard extends StatelessWidget {
                             builder: (ctx) => AlertDialog(
                               title: const Text('Delete Trip'),
                               content: const Text(
-                                  'Are you sure you want to delete this trip itinerary?'),
+                                'Are you sure you want to delete this trip itinerary?',
+                              ),
                               actions: [
                                 TextButton(
-                                  onPressed: () =>
-                                      Navigator.pop(ctx, false),
+                                  onPressed: () => Navigator.pop(ctx, false),
                                   child: const Text('Cancel'),
                                 ),
                                 TextButton(
-                                  onPressed: () =>
-                                      Navigator.pop(ctx, true),
-                                  child: const Text('Delete',
-                                      style:
-                                          TextStyle(color: Colors.red)),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text(
+                                    'Delete',
+                                    style: TextStyle(color: Colors.red),
+                                  ),
                                 ),
                               ],
                             ),
@@ -439,16 +485,16 @@ class _TripHistoryCard extends StatelessWidget {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                      content: Text(
-                                          'Trip deleted successfully')),
+                                    content: Text('Trip deleted successfully'),
+                                  ),
                                 );
                               }
                             } catch (e) {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                      content: Text(
-                                          'Failed to delete trip: $e')),
+                                    content: Text('Failed to delete trip: $e'),
+                                  ),
                                 );
                               }
                             }
@@ -460,8 +506,11 @@ class _TripHistoryCard extends StatelessWidget {
                             color: Colors.black.withOpacity(0.5),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.delete_outline,
-                              color: Colors.white, size: 16),
+                          child: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.white,
+                            size: 16,
+                          ),
                         ),
                       ),
                     ),
@@ -471,16 +520,21 @@ class _TripHistoryCard extends StatelessWidget {
                       right: 12,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: _budgetBg,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Text(_budgetLabel,
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: _budgetText)),
+                        child: Text(
+                          _budgetLabel,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: _budgetText,
+                          ),
+                        ),
                       ),
                     ),
                     // Destination info (bottom)
@@ -491,29 +545,44 @@ class _TripHistoryCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(info.destination,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold)),
+                          Text(
+                            info.destination,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              const Icon(Icons.calendar_today,
-                                  size: 10, color: Colors.white70),
+                              const Icon(
+                                Icons.calendar_today,
+                                size: 10,
+                                color: Colors.white70,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 '${info.startDate} – ${info.endDate}',
                                 style: const TextStyle(
-                                    color: Colors.white70, fontSize: 10),
+                                  color: Colors.white70,
+                                  fontSize: 10,
+                                ),
                               ),
                               const SizedBox(width: 12),
-                              const Icon(Icons.people,
-                                  size: 10, color: Colors.white70),
+                              const Icon(
+                                Icons.people,
+                                size: 10,
+                                color: Colors.white70,
+                              ),
                               const SizedBox(width: 4),
-                              Text('${info.travelers} pax',
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 10)),
+                              Text(
+                                '${info.travelers} pax',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 10,
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -531,21 +600,29 @@ class _TripHistoryCard extends StatelessWidget {
                     // Duration badge
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: kBlue50,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.auto_awesome,
-                              size: 11, color: kBlue600),
+                          const Icon(
+                            Icons.auto_awesome,
+                            size: 11,
+                            color: kBlue600,
+                          ),
                           const SizedBox(width: 4),
-                          Text('${info.durationDays} days',
-                              style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: kBlue700)),
+                          Text(
+                            '${info.durationDays} days',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: kBlue700,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -556,7 +633,9 @@ class _TripHistoryCard extends StatelessWidget {
                       onTap: () => _openPackingList(context),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: kGreen50,
                           borderRadius: BorderRadius.circular(8),
@@ -566,11 +645,14 @@ class _TripHistoryCard extends StatelessWidget {
                           children: [
                             Icon(Icons.luggage, size: 11, color: kGreen600),
                             SizedBox(width: 4),
-                            Text('Packing',
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: kGreen700)),
+                            Text(
+                              'Packing',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: kGreen700,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -579,12 +661,10 @@ class _TripHistoryCard extends StatelessWidget {
                     const Spacer(),
                     Text(
                       _fmtRelative(info.createdAt),
-                      style:
-                          const TextStyle(fontSize: 10, color: kSlate400),
+                      style: const TextStyle(fontSize: 10, color: kSlate400),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right,
-                        size: 16, color: kSlate400),
+                    const Icon(Icons.chevron_right, size: 16, color: kSlate400),
                   ],
                 ),
               ),

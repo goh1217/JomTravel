@@ -7,8 +7,7 @@ import '../../data/malaysia_data.dart';
 class ReportsScreen extends StatelessWidget {
   const ReportsScreen({super.key});
 
-  Stream<int> _count(Query q) =>
-      q.snapshots().map((s) => s.docs.length);
+  Stream<int> _count(Query q) => q.snapshots().map((s) => s.docs.length);
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +30,7 @@ class ReportsScreen extends StatelessWidget {
       ),
       _ReportTile(
         title: 'Business Owners',
-        stream:
-            _count(users.where('role', isEqualTo: 'business_owner')),
+        stream: _count(users.where('role', isEqualTo: 'business_owner')),
         color: Colors.indigo,
         icon: Icons.business_center,
       ),
@@ -107,9 +105,10 @@ class ReportsScreen extends StatelessWidget {
           Text(
             t.title,
             style: const TextStyle(
-                fontSize: 12,
-                color: kSlate600,
-                fontWeight: FontWeight.w500),
+              fontSize: 12,
+              color: kSlate600,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),

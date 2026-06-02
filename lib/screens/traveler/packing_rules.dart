@@ -9,21 +9,21 @@
 /// West Coast / SW monsoon: May–Sep (lighter)
 /// States most affected by NE monsoon (heavy rain season)
 const Map<String, List<int>> kMonsoonMonths = {
-  'kelantan':    [11, 12, 1, 2, 3],
-  'terengganu':  [11, 12, 1, 2, 3],
-  'pahang':      [11, 12, 1, 2, 3],
-  'johor':       [11, 12, 1, 2],
-  'sabah':       [5, 6, 7, 8, 9],
-  'sarawak':     [11, 12, 1, 2, 3],
-  'perlis':      [5, 6, 7, 8, 9],
-  'kedah':       [5, 6, 7, 8, 9],
-  'penang':      [9, 10, 11],
+  'kelantan': [11, 12, 1, 2, 3],
+  'terengganu': [11, 12, 1, 2, 3],
+  'pahang': [11, 12, 1, 2, 3],
+  'johor': [11, 12, 1, 2],
+  'sabah': [5, 6, 7, 8, 9],
+  'sarawak': [11, 12, 1, 2, 3],
+  'perlis': [5, 6, 7, 8, 9],
+  'kedah': [5, 6, 7, 8, 9],
+  'penang': [9, 10, 11],
   // These have year-round rain but peak seasons:
-  'selangor':    [3, 4, 5, 10, 11],
-  'kl':          [3, 4, 5, 10, 11],
-  'melaka':      [10, 11, 12],
-  'ns':          [10, 11, 12],
-  'perak':       [10, 11, 12],
+  'selangor': [3, 4, 5, 10, 11],
+  'kl': [3, 4, 5, 10, 11],
+  'melaka': [10, 11, 12],
+  'ns': [10, 11, 12],
+  'perak': [10, 11, 12],
 };
 
 const List<String> kRainGearItems = [
@@ -82,13 +82,19 @@ List<PackingCategory> generatePackingList({
 
   // ── Rain Gear (monsoon rule) ──
   if (isMonsoon) {
-    result.add(PackingCategory(category: '🌧 Rain Gear (Monsoon Season!)', items: kRainGearItems));
+    result.add(
+      PackingCategory(
+        category: '🌧 Rain Gear (Monsoon Season!)',
+        items: kRainGearItems,
+      ),
+    );
   }
 
   // ── Documents & Finance ──
   final docs = <String>[
     'MyKad (Malaysian IC) or Passport',
-    if (isEastMalaysia) 'Passport or MyKad (required even for Malaysians in Sabah/Sarawak)',
+    if (isEastMalaysia)
+      'Passport or MyKad (required even for Malaysians in Sabah/Sarawak)',
     "Touch 'n Go card (topped up)",
     'Cash (RM) for hawker stalls and markets',
     'Emergency contact list (printed)',
@@ -102,7 +108,8 @@ List<PackingCategory> generatePackingList({
     'Insect repellent (DEET-based for outdoor areas)',
     'Hand sanitiser',
     'Basic first aid kit (plasters, paracetamol)',
-    if (state == 'sabah' || state == 'kelantan') 'Anti-malaria precaution (consult doctor)',
+    if (state == 'sabah' || state == 'kelantan')
+      'Anti-malaria precaution (consult doctor)',
     'Personal prescription medications',
     if (isCoolClimate) 'Lip balm and moisturiser (dry cool air)',
   ];

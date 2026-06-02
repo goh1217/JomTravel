@@ -108,8 +108,9 @@ class _PackingListScreenState extends State<PackingListScreen>
 
       // Find matching rule category (case-insensitive)
       final existingKey = result.keys.firstWhere(
-        (k) => k.toLowerCase().contains(catName.toLowerCase()) ||
-               catName.toLowerCase().contains(k.toLowerCase()),
+        (k) =>
+            k.toLowerCase().contains(catName.toLowerCase()) ||
+            catName.toLowerCase().contains(k.toLowerCase()),
         orElse: () => '',
       );
 
@@ -148,23 +149,20 @@ class _PackingListScreenState extends State<PackingListScreen>
 
       if (data != null) {
         // Restore saved packing check state
-        final savedPacking =
-            data['packingChecked'] as Map<String, dynamic>?;
+        final savedPacking = data['packingChecked'] as Map<String, dynamic>?;
         if (savedPacking != null) {
           for (final cat in defaultPacking.keys) {
             final savedCat = savedPacking[cat] as Map<String, dynamic>?;
             if (savedCat != null) {
               for (final item in defaultPacking[cat]!.keys) {
-                defaultPacking[cat]![item] =
-                    (savedCat[item] as bool?) ?? false;
+                defaultPacking[cat]![item] = (savedCat[item] as bool?) ?? false;
               }
             }
           }
         }
 
         // Restore saved preparation check state
-        final savedPrep =
-            data['preparationChecked'] as Map<String, dynamic>?;
+        final savedPrep = data['preparationChecked'] as Map<String, dynamic>?;
         if (savedPrep != null) {
           for (final key in defaultPrep.keys) {
             defaultPrep[key] = (savedPrep[key] as bool?) ?? false;
@@ -205,10 +203,10 @@ class _PackingListScreenState extends State<PackingListScreen>
           .collection('trips')
           .doc(widget.tripId)
           .update({
-        'packingChecked': packingMap,
-        'preparationChecked': Map<String, dynamic>.from(_prepState),
-        'packingLastSaved': FieldValue.serverTimestamp(),
-      });
+            'packingChecked': packingMap,
+            'preparationChecked': Map<String, dynamic>.from(_prepState),
+            'packingLastSaved': FieldValue.serverTimestamp(),
+          });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -222,10 +220,7 @@ class _PackingListScreenState extends State<PackingListScreen>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error saving: $e'),
-            backgroundColor: kRed600,
-          ),
+          SnackBar(content: Text('Error saving: $e'), backgroundColor: kRed600),
         );
       }
     } finally {
@@ -238,8 +233,10 @@ class _PackingListScreenState extends State<PackingListScreen>
   int get _packingTotal =>
       _packingState.values.fold(0, (sum, cat) => sum + cat.length);
 
-  int get _packingChecked => _packingState.values
-      .fold(0, (sum, cat) => sum + cat.values.where((v) => v).length);
+  int get _packingChecked => _packingState.values.fold(
+    0,
+    (sum, cat) => sum + cat.values.where((v) => v).length,
+  );
 
   int get _prepChecked => _prepState.values.where((v) => v).length;
 
@@ -294,10 +291,7 @@ class _PackingListScreenState extends State<PackingListScreen>
                 Expanded(
                   child: TabBarView(
                     controller: _tabController,
-                    children: [
-                      _buildPackingTab(),
-                      _buildPreparationTab(),
-                    ],
+                    children: [_buildPackingTab(), _buildPreparationTab()],
                   ),
                 ),
                 // Save button at bottom
@@ -312,14 +306,18 @@ class _PackingListScreenState extends State<PackingListScreen>
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       icon: _saving
                           ? const SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white))
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
                           : const Icon(Icons.save, size: 18),
                       label: Text(_saving ? 'Saving...' : 'Save Checklist'),
                     ),
@@ -382,10 +380,7 @@ class _PackingListScreenState extends State<PackingListScreen>
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(
               controller: _tabController,
-              children: [
-                _buildPackingTab(),
-                _buildPreparationTab(),
-              ],
+              children: [_buildPackingTab(), _buildPreparationTab()],
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _saving ? null : _saveToFirestore,
@@ -431,7 +426,10 @@ class _PackingListScreenState extends State<PackingListScreen>
       child: Text(
         '$checked/$total',
         style: const TextStyle(
-            color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }
@@ -439,9 +437,8 @@ class _PackingListScreenState extends State<PackingListScreen>
   // ── Task 3: Packing tab ───────────────────────────────────────────────────
 
   Widget _buildPackingTab() {
-    final isMonsoon =
-        (kMonsoonMonths[widget.stateId.toLowerCase()] ?? [])
-            .contains(widget.startDate.month);
+    final isMonsoon = (kMonsoonMonths[widget.stateId.toLowerCase()] ?? [])
+        .contains(widget.startDate.month);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -456,15 +453,17 @@ class _PackingListScreenState extends State<PackingListScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(widget.destination,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: kSlate800)),
+                    Text(
+                      widget.destination,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kSlate800,
+                      ),
+                    ),
                     Text(
                       '${widget.durationDays} days · ${widget.startDate.month}/${widget.startDate.year}',
-                      style:
-                          const TextStyle(fontSize: 12, color: kSlate500),
+                      style: const TextStyle(fontSize: 12, color: kSlate500),
                     ),
                   ],
                 ),
@@ -532,13 +531,13 @@ class _PackingListScreenState extends State<PackingListScreen>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: allDone ? kGreen200 : kSlate100),
+        border: Border.all(color: allDone ? kGreen200 : kSlate100),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x0A000000),
-              blurRadius: 4,
-              offset: Offset(0, 2))
+            color: Color(0x0A000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
         ],
       ),
       child: Column(
@@ -546,8 +545,7 @@ class _PackingListScreenState extends State<PackingListScreen>
         children: [
           // Category header
           Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
               children: [
                 Expanded(
@@ -562,7 +560,9 @@ class _PackingListScreenState extends State<PackingListScreen>
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: allDone ? kGreen100 : kSlate100,
                     borderRadius: BorderRadius.circular(10),
@@ -591,7 +591,9 @@ class _PackingListScreenState extends State<PackingListScreen>
               }),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 10),
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 child: Row(
                   children: [
                     AnimatedContainer(
@@ -601,13 +603,17 @@ class _PackingListScreenState extends State<PackingListScreen>
                       decoration: BoxDecoration(
                         color: checked ? kBlue600 : Colors.white,
                         border: Border.all(
-                            color: checked ? kBlue600 : kSlate300,
-                            width: 1.5),
+                          color: checked ? kBlue600 : kSlate300,
+                          width: 1.5,
+                        ),
                         borderRadius: BorderRadius.circular(5),
                       ),
                       child: checked
-                          ? const Icon(Icons.check,
-                              size: 14, color: Colors.white)
+                          ? const Icon(
+                              Icons.check,
+                              size: 14,
+                              color: Colors.white,
+                            )
                           : null,
                     ),
                     const SizedBox(width: 12),
@@ -649,11 +655,14 @@ class _PackingListScreenState extends State<PackingListScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Before You Leave',
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: kSlate800)),
+                    Text(
+                      'Before You Leave',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kSlate800,
+                      ),
+                    ),
                     Text(
                       'Complete these tasks before your trip',
                       style: TextStyle(fontSize: 12, color: kSlate500),
@@ -676,9 +685,10 @@ class _PackingListScreenState extends State<PackingListScreen>
             border: Border.all(color: kSlate100),
             boxShadow: const [
               BoxShadow(
-                  color: Color(0x0A000000),
-                  blurRadius: 4,
-                  offset: Offset(0, 2))
+                color: Color(0x0A000000),
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
             ],
           ),
           child: Column(
@@ -693,15 +703,15 @@ class _PackingListScreenState extends State<PackingListScreen>
               return Column(
                 children: [
                   GestureDetector(
-                    onTap: () =>
-                        setState(() => _prepState[label] = !checked),
+                    onTap: () => setState(() => _prepState[label] = !checked),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       child: Row(
                         children: [
-                          Text(icon,
-                              style: const TextStyle(fontSize: 20)),
+                          Text(icon, style: const TextStyle(fontSize: 20)),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -722,14 +732,17 @@ class _PackingListScreenState extends State<PackingListScreen>
                             decoration: BoxDecoration(
                               color: checked ? kGreen500 : Colors.white,
                               border: Border.all(
-                                  color:
-                                      checked ? kGreen500 : kSlate300,
-                                  width: 1.5),
+                                color: checked ? kGreen500 : kSlate300,
+                                width: 1.5,
+                              ),
                               shape: BoxShape.circle,
                             ),
                             child: checked
-                                ? const Icon(Icons.check,
-                                    size: 14, color: Colors.white)
+                                ? const Icon(
+                                    Icons.check,
+                                    size: 14,
+                                    color: Colors.white,
+                                  )
                                 : null,
                           ),
                         ],
@@ -737,8 +750,7 @@ class _PackingListScreenState extends State<PackingListScreen>
                     ),
                   ),
                   if (!isLast)
-                    const Divider(
-                        height: 1, indent: 16, color: kSlate100),
+                    const Divider(height: 1, indent: 16, color: kSlate100),
                 ],
               );
             }).toList(),
@@ -763,15 +775,19 @@ class _PackingListScreenState extends State<PackingListScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("You're all set!",
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: kGreen700)),
+                      Text(
+                        "You're all set!",
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: kGreen700,
+                        ),
+                      ),
                       SizedBox(height: 2),
-                      Text('All preparation tasks completed. Have a great trip! 🇲🇾',
-                          style:
-                              TextStyle(fontSize: 12, color: kGreen600)),
+                      Text(
+                        'All preparation tasks completed. Have a great trip! 🇲🇾',
+                        style: TextStyle(fontSize: 12, color: kGreen600),
+                      ),
                     ],
                   ),
                 ),
@@ -797,15 +813,15 @@ class _PackingListScreenState extends State<PackingListScreen>
           children: [
             Text(
               '$checked of $total items',
-              style:
-                  const TextStyle(fontSize: 13, color: kSlate600),
+              style: const TextStyle(fontSize: 13, color: kSlate600),
             ),
             Text(
               '${(pct * 100).round()}%',
               style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: color),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
             ),
           ],
         ),

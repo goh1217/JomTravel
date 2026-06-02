@@ -35,8 +35,10 @@ class AuthService extends ChangeNotifier {
     required String dietaryPreference,
   }) async {
     UserCredential cred = await _auth.createUserWithEmailAndPassword(
-        email: email, password: password);
-    
+      email: email,
+      password: password,
+    );
+
     if (cred.user != null) {
       await _firestore.collection('users').doc(cred.user!.uid).set({
         'uid': cred.user!.uid,
@@ -48,7 +50,7 @@ class AuthService extends ChangeNotifier {
         'isSuspended': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
-      
+
       // Fetch and set the user in state immediately
       _currentUser = await getCurrentUserProfile(cred.user!.uid);
       notifyListeners();
@@ -64,7 +66,9 @@ class AuthService extends ChangeNotifier {
     required String password,
   }) async {
     UserCredential cred = await _auth.createUserWithEmailAndPassword(
-        email: email, password: password);
+      email: email,
+      password: password,
+    );
 
     if (cred.user != null) {
       String uid = cred.user!.uid;
@@ -88,7 +92,7 @@ class AuthService extends ChangeNotifier {
         'status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
       });
-      
+
       // Fetch and set the user in state immediately
       _currentUser = await getCurrentUserProfile(uid);
       notifyListeners();
@@ -109,9 +113,13 @@ class AuthService extends ChangeNotifier {
     await _auth.sendPasswordResetEmail(email: email);
   }
 
-  Future<void> updateTravelerProfile(String name, String nationality, String dietaryPreference) async {
+  Future<void> updateTravelerProfile(
+    String name,
+    String nationality,
+    String dietaryPreference,
+  ) async {
     if (_currentUser == null) return;
-    
+
     await _firestore.collection('users').doc(_currentUser!.uid).update({
       'name': name,
       'nationality': nationality,

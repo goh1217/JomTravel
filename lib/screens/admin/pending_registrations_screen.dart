@@ -18,19 +18,19 @@ class PendingRegistrationsScreen extends StatelessWidget {
           .collection('businesses')
           .doc(docId)
           .update({
-        'status': status,
-        'reviewedAt': FieldValue.serverTimestamp(),
-      });
+            'status': status,
+            'reviewedAt': FieldValue.serverTimestamp(),
+          });
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Listing $status')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Listing $status')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -103,8 +103,7 @@ class PendingRegistrationsScreen extends StatelessWidget {
                   return _PendingCard(
                     businessName:
                         (data['businessName'] as String?) ?? 'Unnamed',
-                    businessType:
-                        (data['businessType'] as String?) ?? 'Other',
+                    businessType: (data['businessType'] as String?) ?? 'Other',
                     state: (data['state'] as String?) ?? '-',
                     ownerName: ownerSnap.data ?? '…',
                     createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
@@ -170,8 +169,7 @@ class _PendingCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: kAmber50,
                   borderRadius: BorderRadius.circular(8),

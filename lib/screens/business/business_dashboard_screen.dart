@@ -42,7 +42,8 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
                           .limit(1)
                           .snapshots(),
                       builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
                           return const SizedBox.shrink();
                         }
                         if (snapshot.hasError ||
@@ -64,9 +65,14 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: isRejected ? Colors.red[50] : Colors.orange[50],
+                                color: isRejected
+                                    ? Colors.red[50]
+                                    : Colors.orange[50],
                                 border: Border.all(
-                                    color: isRejected ? Colors.red : Colors.orange),
+                                  color: isRejected
+                                      ? Colors.red
+                                      : Colors.orange,
+                                ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
@@ -198,8 +204,9 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
                         ),
                         onPressed: () async {
                           final authService = Provider.of<AuthService>(
-                              context,
-                              listen: false);
+                            context,
+                            listen: false,
+                          );
                           final navigator = Navigator.of(context);
                           await authService.logout();
                           if (!mounted) return;
@@ -234,10 +241,7 @@ class _BusinessDashboardScreenState extends State<BusinessDashboardScreen> {
           const SizedBox(height: 8),
           Text(
             count,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           Text(

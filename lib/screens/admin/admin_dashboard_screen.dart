@@ -119,10 +119,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               // Admin Actions
               const Text(
                 'Admin Actions',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
 
@@ -137,8 +134,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   return Card(
                     color: count > 0 ? Colors.orange[50] : null,
                     child: ListTile(
-                      leading: const Icon(Icons.pending_actions,
-                          color: Colors.orange, size: 32),
+                      leading: const Icon(
+                        Icons.pending_actions,
+                        color: Colors.orange,
+                        size: 32,
+                      ),
                       title: const Text('Pending Business Registrations'),
                       subtitle: Text('$count awaiting review'),
                       trailing: const Icon(Icons.chevron_right),
@@ -146,8 +146,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) =>
-                                const PendingRegistrationsScreen(),
+                            builder: (_) => const PendingRegistrationsScreen(),
                           ),
                         );
                       },
@@ -192,9 +191,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     color: Colors.orange,
                     onTap: () => Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (_) => const ReportsScreen(),
-                      ),
+                      MaterialPageRoute(builder: (_) => const ReportsScreen()),
                     ),
                   ),
                   _buildActionCard(
@@ -216,9 +213,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                  ),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                   onPressed: _handleLogout,
                   child: const Text('Log Out'),
                 ),

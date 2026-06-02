@@ -21,10 +21,8 @@ void main() async {
     mapsImpl.useAndroidViewSurface = true;
   }
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   runApp(
     MultiProvider(
       providers: [
@@ -103,7 +101,9 @@ class AuthWrapper extends StatelessWidget {
             if (appUser.isSuspended) {
               FirebaseAuth.instance.signOut();
               return const Scaffold(
-                body: Center(child: Text('Account suspended. Contact support.')),
+                body: Center(
+                  child: Text('Account suspended. Contact support.'),
+                ),
               );
             }
 

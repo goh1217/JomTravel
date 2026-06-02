@@ -19,29 +19,28 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
 
   Future<void> _toggleSuspend(String uid, bool current) async {
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .update({'isSuspended': !current});
+      await FirebaseFirestore.instance.collection('users').doc(uid).update({
+        'isSuspended': !current,
+      });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(current ? 'User restored' : 'User suspended')),
+          SnackBar(content: Text(current ? 'User restored' : 'User suspended')),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    Query<Map<String, dynamic>> q =
-        FirebaseFirestore.instance.collection('users');
+    Query<Map<String, dynamic>> q = FirebaseFirestore.instance.collection(
+      'users',
+    );
     if (_roleFilter != 'all') {
       q = q.where('role', isEqualTo: _roleFilter);
     }
