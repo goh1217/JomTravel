@@ -73,7 +73,9 @@ class _LoginScreenState extends State<LoginScreen>
             if (userProfile.isSuspended) {
               await FirebaseAuth.instance.signOut();
               if (mounted) {
-                _showSnackBar('Your account has been suspended. Contact support.');
+                _showSnackBar(
+                  'Your account has been suspended. Contact support.',
+                );
               }
               return;
             }
@@ -88,13 +90,17 @@ class _LoginScreenState extends State<LoginScreen>
               } else if (userProfile.role == 'business_owner') {
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(builder: (_) => const BusinessDashboardScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const BusinessDashboardScreen(),
+                  ),
                   (route) => false,
                 );
               } else if (userProfile.role == 'admin') {
                 Navigator.pushAndRemoveUntil(
                   context,
-                  MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const AdminDashboardScreen(),
+                  ),
                   (route) => false,
                 );
               }
@@ -215,8 +221,9 @@ class _LoginScreenState extends State<LoginScreen>
                     offset: const Offset(0, -36),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints:
-                            const BoxConstraints(maxWidth: cardMaxWidth),
+                        constraints: const BoxConstraints(
+                          maxWidth: cardMaxWidth,
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
                           child: _buildFormCard(),
@@ -259,8 +266,10 @@ class _LoginScreenState extends State<LoginScreen>
                       border: Border.all(color: _cream.withAlpha(80)),
                     ),
                     alignment: Alignment.center,
-                    child: const Text('✦',
-                        style: TextStyle(color: _cream, fontSize: 18)),
+                    child: const Text(
+                      '✦',
+                      style: TextStyle(color: _cream, fontSize: 18),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -369,11 +378,7 @@ class _LoginScreenState extends State<LoginScreen>
             const SizedBox(height: 6),
             Text(
               'Pick up where your last trip left off.',
-              style: TextStyle(
-                color: _muted,
-                fontSize: 13,
-                height: 1.4,
-              ),
+              style: TextStyle(color: _muted, fontSize: 13, height: 1.4),
             ),
             const SizedBox(height: 26),
 
@@ -510,13 +515,7 @@ class _HeroBackdrop extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  _ink,
-                  _deepTeal,
-                  _teal,
-                  Color(0xFF8E5A2C),
-                  _coral,
-                ],
+                colors: [_ink, _deepTeal, _teal, Color(0xFF8E5A2C), _coral],
                 stops: [0.0, 0.30, 0.55, 0.82, 1.0],
               ),
             ),
@@ -549,10 +548,7 @@ class _HeroBackdrop extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [
-                    _coral.withAlpha(80),
-                    _coral.withAlpha(0),
-                  ],
+                  colors: [_coral.withAlpha(80), _coral.withAlpha(0)],
                   stops: const [0.0, 1.0],
                 ),
               ),
@@ -618,8 +614,11 @@ class _UnderlineField extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon,
-                size: 14, color: focused ? _teal : _muted.withAlpha(180)),
+            Icon(
+              icon,
+              size: 14,
+              color: focused ? _teal : _muted.withAlpha(180),
+            ),
             const SizedBox(width: 6),
             Text(
               label,
@@ -747,8 +746,11 @@ class _PillButton extends StatelessWidget {
                             color: _sun,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.arrow_forward_rounded,
-                              size: 14, color: _ink),
+                          child: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 14,
+                            color: _ink,
+                          ),
                         ),
                       ],
                     ),
@@ -840,18 +842,15 @@ class _RegisterTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      sub,
-                      style: TextStyle(
-                        color: _muted,
-                        fontSize: 11.5,
-                      ),
-                    ),
+                    Text(sub, style: TextStyle(color: _muted, fontSize: 11.5)),
                   ],
                 ),
               ),
-              Icon(Icons.arrow_outward_rounded,
-                  size: 16, color: _teal.withAlpha(220)),
+              Icon(
+                Icons.arrow_outward_rounded,
+                size: 16,
+                color: _teal.withAlpha(220),
+              ),
             ],
           ),
         ),

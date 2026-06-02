@@ -17,7 +17,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+
   String _selectedDiet = 'None';
   String _selectedNationality = 'Malaysian';
   bool _isLoading = false;
@@ -26,7 +26,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
     'None',
     'Halal',
     'Vegan',
-    'Vegetarian'
+    'Vegetarian',
   ];
 
   final List<String> _nationalities = [
@@ -49,7 +49,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
     'French',
     'German',
     'Dutch',
-    'Other'
+    'Other',
   ];
 
   bool _isValidEmail(String email) {
@@ -113,9 +113,9 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -130,9 +130,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Register as Traveler'),
-      ),
+      appBar: AppBar(title: const Text('Register as Traveler')),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(20.0),
@@ -190,15 +188,19 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                initialValue: _nationalities.contains(_selectedNationality) ? _selectedNationality : _nationalities.first,
+                initialValue: _nationalities.contains(_selectedNationality)
+                    ? _selectedNationality
+                    : _nationalities.first,
                 onChanged: (value) {
                   setState(() => _selectedNationality = value!);
                 },
                 items: _nationalities
-                    .map((nat) => DropdownMenuItem<String>(
-                          value: nat,
-                          child: Text(nat),
-                        ))
+                    .map(
+                      (nat) => DropdownMenuItem<String>(
+                        value: nat,
+                        child: Text(nat),
+                      ),
+                    )
                     .toList(),
                 decoration: InputDecoration(
                   labelText: 'Nationality',
@@ -211,15 +213,19 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen> {
               const SizedBox(height: 16),
 
               DropdownButtonFormField<String>(
-                initialValue: _dietaryPreferences.contains(_selectedDiet) ? _selectedDiet : _dietaryPreferences.first,
+                initialValue: _dietaryPreferences.contains(_selectedDiet)
+                    ? _selectedDiet
+                    : _dietaryPreferences.first,
                 onChanged: (value) {
                   setState(() => _selectedDiet = value!);
                 },
                 items: _dietaryPreferences
-                    .map((diet) => DropdownMenuItem<String>(
-                          value: diet,
-                          child: Text(diet),
-                        ))
+                    .map(
+                      (diet) => DropdownMenuItem<String>(
+                        value: diet,
+                        child: Text(diet),
+                      ),
+                    )
                     .toList(),
                 decoration: InputDecoration(
                   labelText: 'Dietary Preference',

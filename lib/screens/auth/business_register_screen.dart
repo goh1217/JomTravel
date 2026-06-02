@@ -29,7 +29,7 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
     'Homestay',
     'Tourist Attraction',
     'Cafe',
-    'Others'
+    'Others',
   ];
 
   final List<String> _malaysianStates = [
@@ -48,7 +48,7 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
     'Sabah',
     'Sarawak',
     'Selangor',
-    'Terengganu'
+    'Terengganu',
   ];
 
   bool _isValidEmail(String email) {
@@ -114,9 +114,9 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -132,9 +132,7 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Register as Business Owner'),
-      ),
+      appBar: AppBar(title: const Text('Register as Business Owner')),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(20.0),
@@ -170,10 +168,10 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
                   setState(() => _selectedBusinessType = value!);
                 },
                 items: _businessTypes
-                    .map((type) => DropdownMenuItem(
-                          value: type,
-                          child: Text(type),
-                        ))
+                    .map(
+                      (type) =>
+                          DropdownMenuItem(value: type, child: Text(type)),
+                    )
                     .toList(),
                 decoration: InputDecoration(
                   labelText: 'Business Type',
@@ -191,10 +189,10 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen> {
                   setState(() => _selectedState = value!);
                 },
                 items: _malaysianStates
-                    .map((state) => DropdownMenuItem(
-                          value: state,
-                          child: Text(state),
-                        ))
+                    .map(
+                      (state) =>
+                          DropdownMenuItem(value: state, child: Text(state)),
+                    )
                     .toList(),
                 decoration: InputDecoration(
                   labelText: 'State',

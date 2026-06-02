@@ -236,8 +236,7 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
                     Expanded(
                       child: Text(
                         d.todayHours!,
-                        style:
-                            const TextStyle(fontSize: 12, color: kSlate500),
+                        style: const TextStyle(fontSize: 12, color: kSlate500),
                       ),
                     ),
                   ],
@@ -307,8 +306,10 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
             children: [
               const Icon(Icons.access_time, size: 13, color: kSlate400),
               const SizedBox(width: 4),
-              Text(a.openingHours,
-                  style: const TextStyle(fontSize: 12, color: kSlate500)),
+              Text(
+                a.openingHours,
+                style: const TextStyle(fontSize: 12, color: kSlate500),
+              ),
             ],
           ),
           if (widget.error != null) ...[
@@ -362,11 +363,16 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.image_not_supported_outlined,
-                color: kSlate300, size: 36),
+            const Icon(
+              Icons.image_not_supported_outlined,
+              color: kSlate300,
+              size: 36,
+            ),
             const SizedBox(height: 6),
-            Text(widget.activity.title,
-                style: const TextStyle(fontSize: 12, color: kSlate400)),
+            Text(
+              widget.activity.title,
+              style: const TextStyle(fontSize: 12, color: kSlate400),
+            ),
           ],
         ),
       ),
@@ -379,9 +385,7 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
       decoration: BoxDecoration(
         color: isOpen ? kGreen50 : const Color(0xFFFFF1F2),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isOpen ? kGreen200 : const Color(0xFFFFCDD2),
-        ),
+        border: Border.all(color: isOpen ? kGreen200 : const Color(0xFFFFCDD2)),
       ),
       child: Text(
         isOpen ? 'Open now' : 'Closed',
@@ -404,7 +408,7 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
     if (a.city != null && a.city!.isNotEmpty) {
       placeId = PlacesService().getCachedPlaceId(a.title, a.city!);
     }
-    
+
     Uri uri;
     if (placeId != null && placeId.isNotEmpty) {
       uri = Uri.parse(

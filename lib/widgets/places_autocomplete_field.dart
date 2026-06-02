@@ -17,7 +17,8 @@ class PlacesAutocompleteField extends StatefulWidget {
   });
 
   @override
-  State<PlacesAutocompleteField> createState() => _PlacesAutocompleteFieldState();
+  State<PlacesAutocompleteField> createState() =>
+      _PlacesAutocompleteFieldState();
 }
 
 class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
@@ -54,9 +55,9 @@ class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
 
             // Debounce logic
             if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
-            
+
             final completer = Completer<Iterable<Map<String, String>>>();
-            
+
             _debounceTimer = Timer(const Duration(milliseconds: 300), () async {
               final results = await _placesService.autocomplete(text);
               completer.complete(results);
@@ -68,12 +69,12 @@ class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
           onSelected: (option) async {
             final desc = option['description'] ?? '';
             final placeId = option['placeId'] ?? '';
-            
+
             widget.onSelected(desc);
-            
+
             // Fetch place details to finalize session token lifecycle
             if (placeId.isNotEmpty) {
-               await _placesService.getPlaceDetails(placeId);
+              await _placesService.getPlaceDetails(placeId);
             }
           },
           fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
@@ -83,14 +84,26 @@ class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
               style: const TextStyle(fontSize: 13, color: Color(0xFF1E293B)),
               decoration: InputDecoration(
                 hintText: widget.hint,
-                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                prefixIcon: Icon(widget.icon, size: 18, color: const Color(0xFF64748B)),
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF94A3B8),
+                ),
+                prefixIcon: Icon(
+                  widget.icon,
+                  size: 18,
+                  color: const Color(0xFF64748B),
+                ),
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC), // kSlate50
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)), // kSlate200
+                  borderSide: const BorderSide(
+                    color: Color(0xFFE2E8F0),
+                  ), // kSlate200
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -98,7 +111,10 @@ class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF2563EB), width: 2), // kBlue600
+                  borderSide: const BorderSide(
+                    color: Color(0xFF2563EB),
+                    width: 2,
+                  ), // kBlue600
                 ),
               ),
               onChanged: (val) {
@@ -115,20 +131,30 @@ class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
                 borderRadius: BorderRadius.circular(12),
                 color: Colors.white,
                 child: SizedBox(
-                  width: MediaQuery.of(context).size.width - 72, // Adjust width based on padding
+                  width:
+                      MediaQuery.of(context).size.width -
+                      72, // Adjust width based on padding
                   child: ListView.separated(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     shrinkWrap: true,
                     itemCount: options.length,
-                    separatorBuilder: (context, i) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                    separatorBuilder: (context, i) =>
+                        const Divider(height: 1, color: Color(0xFFF1F5F9)),
                     itemBuilder: (context, i) {
                       final option = options.elementAt(i);
                       return ListTile(
                         dense: true,
-                        leading: const Icon(Icons.location_on, size: 16, color: Color(0xFF64748B)),
+                        leading: const Icon(
+                          Icons.location_on,
+                          size: 16,
+                          color: Color(0xFF64748B),
+                        ),
                         title: Text(
                           option['description'] ?? '',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF1E293B)),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF1E293B),
+                          ),
                         ),
                         onTap: () {
                           onSelected(option);

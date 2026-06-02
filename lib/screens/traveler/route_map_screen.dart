@@ -62,7 +62,8 @@ class _RouteMapViewState extends State<_RouteMapView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = context.read<MapProvider>();
       final days = widget.itinerary.days;
-      final acts = days[provider.selectedDayIndex.clamp(0, days.length - 1)].activities;
+      final acts =
+          days[provider.selectedDayIndex.clamp(0, days.length - 1)].activities;
       provider.loadPolyline(acts);
     });
   }
@@ -142,27 +143,25 @@ class _RouteMapViewState extends State<_RouteMapView> {
     );
 
     // Number text
-    final paraBuilder = ui.ParagraphBuilder(
-      ui.ParagraphStyle(
-        textAlign: TextAlign.center,
-        fontSize: number > 9 ? 16 : 20,
-        fontWeight: FontWeight.bold,
-      ),
-    )
-      ..pushStyle(ui.TextStyle(color: Colors.white))
-      ..addText('$number');
+    final paraBuilder =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: TextAlign.center,
+              fontSize: number > 9 ? 16 : 20,
+              fontWeight: FontWeight.bold,
+            ),
+          )
+          ..pushStyle(ui.TextStyle(color: Colors.white))
+          ..addText('$number');
     final para = paraBuilder.build()
       ..layout(const ui.ParagraphConstraints(width: size));
-    canvas.drawParagraph(
-      para,
-      Offset(0, (size - para.height) / 2 - 1),
-    );
+    canvas.drawParagraph(para, Offset(0, (size - para.height) / 2 - 1));
 
-    final image = await recorder
-        .endRecording()
-        .toImage(size.toInt(), size.toInt());
-    final bytes =
-        await image.toByteData(format: ui.ImageByteFormat.png);
+    final image = await recorder.endRecording().toImage(
+      size.toInt(),
+      size.toInt(),
+    );
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
   }
 
@@ -176,9 +175,7 @@ class _RouteMapViewState extends State<_RouteMapView> {
     if (coords.isEmpty || _mapCtrl == null) return;
 
     if (coords.length == 1) {
-      _mapCtrl!.animateCamera(
-        CameraUpdate.newLatLngZoom(coords.first, 15),
-      );
+      _mapCtrl!.animateCamera(CameraUpdate.newLatLngZoom(coords.first, 15));
       return;
     }
 
@@ -251,10 +248,10 @@ class _RouteMapViewState extends State<_RouteMapView> {
           alpha: 0.8,
           zIndex: -1.0, // render behind main markers
           onTap: () {
-              _markerTapped = true;
-              context.read<MapProvider>().selectPlace(a);
-              _showPlaceSheet(context, provider, a);
-            },
+            _markerTapped = true;
+            context.read<MapProvider>().selectPlace(a);
+            _showPlaceSheet(context, provider, a);
+          },
         ),
       );
     }
@@ -269,12 +266,14 @@ class _RouteMapViewState extends State<_RouteMapView> {
 
     final Set<Polyline> polylines = {};
     if (provider.dayPolyline != null) {
-      polylines.add(Polyline(
-        polylineId: const PolylineId('route'),
-        color: kBlue600,
-        width: 4,
-        points: _decodePolyline(provider.dayPolyline!),
-      ));
+      polylines.add(
+        Polyline(
+          polylineId: const PolylineId('route'),
+          color: kBlue600,
+          width: 4,
+          points: _decodePolyline(provider.dayPolyline!),
+        ),
+      );
     }
 
     return Scaffold(
@@ -312,7 +311,9 @@ class _RouteMapViewState extends State<_RouteMapView> {
                 prov.searchNearby(latLng.latitude, latLng.longitude);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Searching nearby places… tap a cyan marker to view details'),
+                    content: Text(
+                      'Searching nearby places… tap a cyan marker to view details',
+                    ),
                     duration: Duration(seconds: 2),
                   ),
                 );
@@ -373,15 +374,18 @@ class _RouteMapViewState extends State<_RouteMapView> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8),
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: const [
                       BoxShadow(
-                          color: Color(0x22000000),
-                          blurRadius: 8,
-                          offset: Offset(0, 2)),
+                        color: Color(0x22000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
                     ],
                   ),
                   child: Text(
@@ -412,9 +416,10 @@ class _RouteMapViewState extends State<_RouteMapView> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                            color: Color(0x22000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2)),
+                          color: Color(0x22000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
                       ],
                     ),
                     child: const SizedBox(
@@ -486,8 +491,7 @@ class _DaySelector extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               margin: const EdgeInsets.only(right: 8),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 color: active ? kBlue600 : Colors.white,
                 borderRadius: BorderRadius.circular(20),
