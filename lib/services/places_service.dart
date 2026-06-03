@@ -3,14 +3,14 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import '../data/malaysia_data.dart';
 import '../models/place_details.dart';
 
 /// Calls the Places API (New) REST endpoint to fetch rich place details.
 ///
-/// The API key is injected at compile time via:
-///   flutter run --dart-define=GOOGLE_MAPS_API_KEY=YOUR_KEY
+/// The API key is loaded from the .env file.
 ///
 /// Field mask covers: displayName, formattedAddress, rating,
 /// userRatingCount, currentOpeningHours, photos.
@@ -21,8 +21,8 @@ class PlacesService {
       'currentOpeningHours,regularOpeningHours,photos,editorialSummary,websiteUri,'
       'nationalPhoneNumber,reviews';
 
-  /// Injected at compile time via --dart-define=GOOGLE_MAPS_API_KEY=...
-  static const String _apiKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY');
+  /// Loaded from the .env file
+  static final String _apiKey = dotenv.env['GOOGLE_MAPS_API_KEY'] ?? '';
 
   final Map<String, String> _placeIdCache = {};
   final Map<String, List<Map<String, String>>> _autocompleteCache = {};
@@ -55,8 +55,7 @@ class PlacesService {
   Future<PlaceDetails?> fetchPlaceDetails(String placeId) async {
     if (_apiKey.isEmpty) {
       debugPrint(
-        '[PlacesService] No API key. Run with '
-        '--dart-define=GOOGLE_MAPS_API_KEY=YOUR_KEY',
+        '[PlacesService] No API key. Ensure GOOGLE_MAPS_API_KEY is set in .env',
       );
       return null;
     }
