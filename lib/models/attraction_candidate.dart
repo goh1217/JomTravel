@@ -39,12 +39,12 @@ class AttractionCandidate {
   }
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'location': location,
-        'estimatedCost': estimatedCost,
-        'duration': duration,
-        'isCustom': isCustom,
-        'category': category,
-        'description': description,
-      };
+    'name': name,
+    'location': location,
+    'estimatedCost': estimatedCost,
+    'duration': duration,
+    'isCustom': isCustom,
+    'category': category,
+    'description': description,
+  };
 }

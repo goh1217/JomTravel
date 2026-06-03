@@ -40,16 +40,20 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   @override
   void initState() {
     super.initState();
-    _packedClothing
-        .addAll(List.filled(widget.itinerary.clothingPacking.length, false));
-    _packedEssentials
-        .addAll(List.filled(widget.itinerary.essentialsPacking.length, false));
+    _packedClothing.addAll(
+      List.filled(widget.itinerary.clothingPacking.length, false),
+    );
+    _packedEssentials.addAll(
+      List.filled(widget.itinerary.essentialsPacking.length, false),
+    );
     _days = widget.itinerary.days
-        .map((d) => _EditableDay(
-              day: d.day,
-              date: d.date,
-              activities: List<Activity>.from(d.activities),
-            ))
+        .map(
+          (d) => _EditableDay(
+            day: d.day,
+            date: d.date,
+            activities: List<Activity>.from(d.activities),
+          ),
+        )
         .toList();
   }
 
@@ -59,7 +63,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     final docId = widget.itinerary.id;
     if (docId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cannot edit: No saved trip ID associated.')),
+        const SnackBar(
+          content: Text('Cannot edit: No saved trip ID associated.'),
+        ),
       );
       return;
     }
@@ -76,8 +82,10 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               children: [
                 CircularProgressIndicator(),
                 SizedBox(height: 16),
-                Text('Loading trip details…',
-                    style: TextStyle(fontSize: 13, color: kSlate600)),
+                Text(
+                  'Loading trip details…',
+                  style: TextStyle(fontSize: 13, color: kSlate600),
+                ),
               ],
             ),
           ),
@@ -86,7 +94,10 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
 
     try {
-      final docSnap = await FirebaseFirestore.instance.collection('trips').doc(docId).get();
+      final docSnap = await FirebaseFirestore.instance
+          .collection('trips')
+          .doc(docId)
+          .get();
       if (!mounted) return;
       Navigator.pop(context); // dismiss loading dialog
 
@@ -126,19 +137,23 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               title.toLowerCase().contains('return to')) {
             continue;
           }
-          if (candidates.any((c) => c.name.toLowerCase() == title.toLowerCase())) {
+          if (candidates.any(
+            (c) => c.name.toLowerCase() == title.toLowerCase(),
+          )) {
             continue;
           }
-          candidates.add(AttractionCandidate(
-            name: title,
-            location: act.location,
-            estimatedCost: 0.0,
-            duration: act.duration,
-            isCustom: true,
-            category: act.type,
-            description: act.description,
-            isSelected: true,
-          ));
+          candidates.add(
+            AttractionCandidate(
+              name: title,
+              location: act.location,
+              estimatedCost: 0.0,
+              duration: act.duration,
+              isCustom: true,
+              category: act.type,
+              description: act.description,
+              isSelected: true,
+            ),
+          );
         }
       }
 
@@ -171,9 +186,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     } catch (e) {
       if (mounted) {
         Navigator.pop(context); // dismiss loading if not already popped
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load trip: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to load trip: $e')));
       }
     }
   }
@@ -183,9 +198,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       _days[dayIdx].activities.removeAt(actIdx);
       _activeActivity = 0;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Stop removed')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Stop removed')));
   }
 
   Future<void> _addStop(int dayIdx) async {
@@ -242,14 +257,19 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0x4D000000), Colors.transparent, Color(0x99000000)],
+                colors: [
+                  Color(0x4D000000),
+                  Colors.transparent,
+                  Color(0x99000000),
+                ],
                 stops: [0, 0.4, 1],
               ),
             ),
           ),
           // back button
           Positioned(
-            top: 12, left: 12,
+            top: 12,
+            left: 12,
             child: GestureDetector(
               onTap: () => Navigator.pop(context),
               child: Container(
@@ -259,17 +279,25 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   color: Colors.white.withAlpha(51),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.chevron_left, color: Colors.white, size: 22),
+                child: const Icon(
+                  Icons.chevron_left,
+                  color: Colors.white,
+                  size: 22,
+                ),
               ),
             ),
           ),
           // AI badge and close button
           Positioned(
-            top: 12, right: 12,
+            top: 12,
+            right: 12,
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withAlpha(51),
                     borderRadius: BorderRadius.circular(12),
@@ -277,19 +305,25 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   child: Row(
                     children: [
                       Container(
-                        width: 6, height: 6,
+                        width: 6,
+                        height: 6,
                         decoration: const BoxDecoration(
-                            color: kGreen500, shape: BoxShape.circle),
+                          color: kGreen500,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                       const SizedBox(width: 5),
-                      const Text('AI Optimised',
-                          style: TextStyle(color: Colors.white, fontSize: 10)),
+                      const Text(
+                        'AI Optimised',
+                        style: TextStyle(color: Colors.white, fontSize: 10),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 GestureDetector(
-                  onTap: () => Navigator.popUntil(context, (route) => route.isFirst),
+                  onTap: () =>
+                      Navigator.popUntil(context, (route) => route.isFirst),
                   child: Container(
                     width: 36,
                     height: 36,
@@ -297,7 +331,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                       color: Colors.white.withAlpha(51),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.close, color: Colors.white, size: 22),
+                    child: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 22,
+                    ),
                   ),
                 ),
               ],
@@ -305,29 +343,48 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
           ),
           // Destination info
           Positioned(
-            bottom: 14, left: 14, right: 14,
+            bottom: 14,
+            left: 14,
+            right: 14,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_itin.destination,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold)),
+                Text(
+                  _itin.destination,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.calendar_today, size: 11, color: Colors.white70),
+                    const Icon(
+                      Icons.calendar_today,
+                      size: 11,
+                      color: Colors.white70,
+                    ),
                     const SizedBox(width: 4),
                     Text(
-                      _itin.days.isNotEmpty ? _itin.days.first.date : 'Trip dates',
-                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                      _itin.days.isNotEmpty
+                          ? _itin.days.first.date
+                          : 'Trip dates',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Icon(Icons.cloud, size: 11, color: Colors.white70),
                     const SizedBox(width: 4),
-                    Text('${_itin.weatherTemp} · ${_itin.weatherCondition}',
-                        style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                    Text(
+                      '${_itin.weatherTemp} · ${_itin.weatherCondition}',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -386,7 +443,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     color: active ? Colors.white : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: active
-                        ? const [BoxShadow(color: Color(0x15000000), blurRadius: 4)]
+                        ? const [
+                            BoxShadow(color: Color(0x15000000), blurRadius: 4),
+                          ]
                         : null,
                   ),
                   child: Text(
@@ -411,11 +470,16 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
   Widget _buildTabContent() {
     switch (_activeTab) {
-      case 0: return _buildItineraryTab();
-      case 1: return _buildTransportTab();
-      case 2: return _buildDocsTab();
-      case 3: return _buildPackingTab();
-      default: return const SizedBox();
+      case 0:
+        return _buildItineraryTab();
+      case 1:
+        return _buildTransportTab();
+      case 2:
+        return _buildDocsTab();
+      case 3:
+        return _buildPackingTab();
+      default:
+        return const SizedBox();
     }
   }
 
@@ -456,10 +520,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  icon: const Icon(
-                    Icons.edit_outlined,
-                    size: 16,
-                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
                   label: const Text('Edit'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: kBlue700,
@@ -486,29 +547,42 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
                     margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: active ? kBlue600 : Colors.white,
-                      border: Border.all(
-                          color: active ? kBlue600 : kSlate200),
+                      border: Border.all(color: active ? kBlue600 : kSlate200),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: active
-                          ? [BoxShadow(color: kBlue600.withAlpha(51), blurRadius: 6)]
+                          ? [
+                              BoxShadow(
+                                color: kBlue600.withAlpha(51),
+                                blurRadius: 6,
+                              ),
+                            ]
                           : null,
                     ),
                     child: Row(
                       children: [
-                        Text('Day ${d.day}',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: active ? Colors.white : kSlate600)),
+                        Text(
+                          'Day ${d.day}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: active ? Colors.white : kSlate600,
+                          ),
+                        ),
                         if (d.date.isNotEmpty) ...[
                           const SizedBox(width: 4),
-                          Text(d.date,
-                              style: TextStyle(
-                                  fontSize: 10,
-                                  color: active ? Colors.blue[200] : kSlate400)),
+                          Text(
+                            d.date,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: active ? Colors.blue[200] : kSlate400,
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -522,7 +596,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
           ...List.generate(day.activities.length, (i) {
             final act = day.activities[i];
             final isActive = _activeActivity == i;
-            final transport = getActivityTransport('moderate', _itin.stateId, i);
+            final transport = getActivityTransport(
+              'moderate',
+              _itin.stateId,
+              i,
+            );
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: GestureDetector(
@@ -545,8 +623,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     border: Border.all(
-                        color: isActive ? kBlue600 : kSlate100,
-                        width: isActive ? 2 : 1),
+                      color: isActive ? kBlue600 : kSlate100,
+                      width: isActive ? 2 : 1,
+                    ),
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
@@ -561,7 +640,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   child: Column(
                     children: [
                       ClipRRect(
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(14),
+                        ),
                         child: SizedBox(
                           height: 140,
                           child: Stack(
@@ -573,72 +654,98 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                                   gradient: LinearGradient(
                                     begin: Alignment.topCenter,
                                     end: Alignment.bottomCenter,
-                                    colors: [Colors.transparent, Color(0x80000000)],
+                                    colors: [
+                                      Colors.transparent,
+                                      Color(0x80000000),
+                                    ],
                                   ),
                                 ),
                               ),
                               Positioned(
-                                top: 10, left: 10,
+                                top: 10,
+                                left: 10,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: activityTypeBg(act.type),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Text(act.type.toUpperCase(),
-                                      style: TextStyle(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.bold,
-                                          color: activityTypeText(act.type))),
+                                  child: Text(
+                                    act.type.toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: activityTypeText(act.type),
+                                    ),
+                                  ),
                                 ),
                               ),
                               Positioned(
-                                top: 10, right: 10,
+                                top: 10,
+                                right: 10,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.black.withAlpha(102),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Text(act.time,
-                                      style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600)),
+                                  child: Text(
+                                    act.time,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                               ),
                               if (isActive)
                                 Positioned(
-                                  bottom: 10, right: 10,
+                                  bottom: 10,
+                                  right: 10,
                                   child: Container(
                                     width: 22,
                                     height: 22,
                                     decoration: const BoxDecoration(
-                                        color: kBlue600, shape: BoxShape.circle),
+                                      color: kBlue600,
+                                      shape: BoxShape.circle,
+                                    ),
                                     child: Center(
-                                      child: Text('${i + 1}',
-                                          style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold)),
+                                      child: Text(
+                                        '${i + 1}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               if (_editMode)
                                 Positioned(
-                                  bottom: 10, left: 10,
+                                  bottom: 10,
+                                  left: 10,
                                   child: Material(
                                     color: Colors.red,
                                     shape: const CircleBorder(),
                                     child: InkWell(
                                       customBorder: const CircleBorder(),
-                                      onTap: () =>
-                                          _removeStop(_selectedDay, i),
+                                      onTap: () => _removeStop(_selectedDay, i),
                                       child: const SizedBox(
                                         width: 30,
                                         height: 30,
-                                        child: Icon(Icons.delete,
-                                            color: Colors.white, size: 16),
+                                        child: Icon(
+                                          Icons.delete,
+                                          color: Colors.white,
+                                          size: 16,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -652,37 +759,60 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(act.title,
-                                style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: kSlate800)),
+                            Text(
+                              act.title,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: kSlate800,
+                              ),
+                            ),
                             if (act.description.isNotEmpty) ...[
                               const SizedBox(height: 4),
-                              Text(act.description,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 11, color: kSlate500)),
+                              Text(
+                                act.description,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: kSlate500,
+                                ),
+                              ),
                             ],
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                const Icon(Icons.location_on, size: 11, color: kSlate400),
+                                const Icon(
+                                  Icons.location_on,
+                                  size: 11,
+                                  color: kSlate400,
+                                ),
                                 const SizedBox(width: 4),
                                 Expanded(
-                                  child: Text(act.location,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 11, color: kSlate500)),
+                                  child: Text(
+                                    act.location,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: kSlate500,
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
-                                const Icon(Icons.access_time, size: 11, color: kSlate400),
+                                const Icon(
+                                  Icons.access_time,
+                                  size: 11,
+                                  color: kSlate400,
+                                ),
                                 const SizedBox(width: 4),
-                                Text(act.duration,
-                                    style: const TextStyle(
-                                        fontSize: 11, color: kSlate500)),
+                                Text(
+                                  act.duration,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: kSlate500,
+                                  ),
+                                ),
                               ],
                             ),
                             if (i < day.activities.length - 1) ...[
@@ -691,7 +821,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                                 children: [
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: kBlue50,
                                       border: Border.all(color: kBlue200),
@@ -699,23 +831,37 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.navigation, size: 10, color: kBlue600),
+                                        const Icon(
+                                          Icons.navigation,
+                                          size: 10,
+                                          color: kBlue600,
+                                        ),
                                         const SizedBox(width: 4),
-                                        Text(transport,
-                                            style: const TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w600,
-                                                color: kBlue700)),
+                                        Text(
+                                          transport,
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                            color: kBlue700,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  const Text('to next stop',
-                                      style: TextStyle(
-                                          fontSize: 10, color: kSlate400)),
+                                  const Text(
+                                    'to next stop',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: kSlate400,
+                                    ),
+                                  ),
                                   const Spacer(),
-                                  const Icon(Icons.chevron_right,
-                                      size: 14, color: kSlate300),
+                                  const Icon(
+                                    Icons.chevron_right,
+                                    size: 14,
+                                    color: kSlate300,
+                                  ),
                                 ],
                               ),
                             ],
@@ -746,11 +892,14 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Route Optimised! 🇲🇾',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF14532D))),
+                      Text(
+                        'Route Optimised! 🇲🇾',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF14532D),
+                        ),
+                      ),
                       SizedBox(height: 2),
                       Text(
                         'AI saved you 2+ hours by clustering nearby attractions and avoiding peak-hour traffic jams.',
@@ -774,14 +923,38 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     final opts = getAllTransportOptions(_itin.stateId)
       ..sort((a, b) => a.avgCost.compareTo(b.avgCost));
     const tips = [
-      {'icon': '🚗', 'title': 'Grab', 'color': kGreen50, 'border': kGreen200,
-        'tip': 'Malaysia\'s top ride-hailing app. Download the Grab app and add a Malaysian phone number or payment card.'},
-      {'icon': '🚇', 'title': 'LRT / MRT / Monorail', 'color': kBlue50, 'border': kBlue200,
-        'tip': 'Available in KL & Selangor. Use Touch \'n Go card for cashless travel across all lines.'},
-      {'icon': '🚌', 'title': 'RapidKL / Rapid Penang', 'color': kAmber50, 'border': kAmber200,
-        'tip': 'Buses run throughout major cities. Touch \'n Go card accepted. Download the MyRapid app for routes.'},
-      {'icon': '🚙', 'title': 'Rent-a-Car', 'color': Color(0xFFFAF5FF), 'border': Color(0xFFE9D5FF),
-        'tip': 'Best for Cameron Highlands, Langkawi & East Malaysia. Requires valid licence. Drive on the left.'},
+      {
+        'icon': '🚗',
+        'title': 'Grab',
+        'color': kGreen50,
+        'border': kGreen200,
+        'tip':
+            'Malaysia\'s top ride-hailing app. Download the Grab app and add a Malaysian phone number or payment card.',
+      },
+      {
+        'icon': '🚇',
+        'title': 'LRT / MRT / Monorail',
+        'color': kBlue50,
+        'border': kBlue200,
+        'tip':
+            'Available in KL & Selangor. Use Touch \'n Go card for cashless travel across all lines.',
+      },
+      {
+        'icon': '🚌',
+        'title': 'RapidKL / Rapid Penang',
+        'color': kAmber50,
+        'border': kAmber200,
+        'tip':
+            'Buses run throughout major cities. Touch \'n Go card accepted. Download the MyRapid app for routes.',
+      },
+      {
+        'icon': '🚙',
+        'title': 'Rent-a-Car',
+        'color': Color(0xFFFAF5FF),
+        'border': Color(0xFFE9D5FF),
+        'tip':
+            'Best for Cameron Highlands, Langkawi & East Malaysia. Requires valid licence. Drive on the left.',
+      },
     ];
 
     return SingleChildScrollView(
@@ -797,21 +970,32 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     const Text('🚌', style: TextStyle(fontSize: 20)),
                     const SizedBox(width: 8),
                     const Expanded(
-                      child: Text('Transport Comparison',
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: kSlate800)),
+                      child: Text(
+                        'Transport Comparison',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: kSlate800,
+                        ),
+                      ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                          color: kSlate100, borderRadius: BorderRadius.circular(8)),
-                      child: const Text('cheapest first',
-                          style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: kSlate700)),
+                        color: kSlate100,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'cheapest first',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: kSlate700,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -831,46 +1015,61 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   children: [
                     Icon(Icons.info_outline, color: kBlue600, size: 16),
                     SizedBox(width: 8),
-                    Text('Malaysia Transport Tips',
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: kSlate800)),
+                    Text(
+                      'Malaysia Transport Tips',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kSlate800,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                ...tips.map((t) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                          color: t['color'] as Color,
-                          border: Border.all(color: t['border'] as Color),
-                          borderRadius: BorderRadius.circular(10)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(t['icon'] as String,
-                                  style: const TextStyle(fontSize: 16)),
-                              const SizedBox(width: 8),
-                              Text(t['title'] as String,
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: kSlate800)),
-                            ],
+                ...tips.map(
+                  (t) => Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: t['color'] as Color,
+                      border: Border.all(color: t['border'] as Color),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              t['icon'] as String,
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              t['title'] as String,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: kSlate800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 24),
+                          child: Text(
+                            t['tip'] as String,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: kSlate600,
+                            ),
                           ),
-                          const SizedBox(height: 4),
-                          Padding(
-                            padding: const EdgeInsets.only(left: 24),
-                            child: Text(t['tip'] as String,
-                                style: const TextStyle(
-                                    fontSize: 11, color: kSlate600)),
-                          ),
-                        ],
-                      ),
-                    )),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -887,14 +1086,19 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: const [
-                      Text("Touch 'n Go eWallet",
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold)),
+                      Text(
+                        "Touch 'n Go eWallet",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       SizedBox(height: 4),
-                      Text('Pay for LRT, bus, parking & more',
-                          style: TextStyle(color: kBlue200, fontSize: 11)),
+                      Text(
+                        'Pay for LRT, bus, parking & more',
+                        style: TextStyle(color: kBlue200, fontSize: 11),
+                      ),
                     ],
                   ),
                 ),
@@ -906,7 +1110,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Center(
-                      child: Text('💳', style: TextStyle(fontSize: 20))),
+                    child: Text('💳', style: TextStyle(fontSize: 20)),
+                  ),
                 ),
               ],
             ),
@@ -930,22 +1135,30 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         children: [
           const Text('💰', style: TextStyle(fontSize: 18)),
           const SizedBox(width: 8),
-          const Text('Budget',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: kSlate700)),
+          const Text(
+            'Budget',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: kSlate700,
+            ),
+          ),
           const SizedBox(width: 8),
-          const Text('RM',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: kSlate500)),
+          const Text(
+            'RM',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: kSlate500,
+            ),
+          ),
           const SizedBox(width: 4),
           Expanded(
             child: TextField(
               controller: _transportBudgetCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 hintText: 'e.g. 10',
                 hintStyle: TextStyle(fontSize: 12, color: kSlate400),
@@ -954,13 +1167,16 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                 contentPadding: EdgeInsets.symmetric(vertical: 10),
               ),
               style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: kSlate800),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: kSlate800,
+              ),
               onChanged: (value) {
                 final parsed = double.tryParse(value.trim());
                 setState(() {
-                  _transportBudget = (parsed != null && parsed > 0) ? parsed : null;
+                  _transportBudget = (parsed != null && parsed > 0)
+                      ? parsed
+                      : null;
                 });
               },
             ),
@@ -1009,92 +1225,110 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       final isBestValue = i == 0;
       final avgStr = o.avgCost.toStringAsFixed(o.avgCost >= 10 ? 0 : 2);
 
-      rows.add(Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
+      rows.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
             color: bg,
             border: Border.all(color: border, width: isBestValue ? 1.5 : 1),
-            borderRadius: BorderRadius.circular(12)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(o.icon, style: const TextStyle(fontSize: 24)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(o.label,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(o.icon, style: const TextStyle(fontSize: 24)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                o.label,
                                 style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: text)),
-                          ),
-                          if (isBestValue) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: kAmber500,
-                                borderRadius: BorderRadius.circular(6),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: text,
+                                ),
                               ),
-                              child: const Text('⭐ BEST VALUE',
-                                  style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.4,
-                                      color: Colors.white)),
                             ),
+                            if (isBestValue) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: kAmber500,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  '⭐ BEST VALUE',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.4,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text('${o.detail} · avg RM $avgStr',
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${o.detail} · avg RM $avgStr',
                           style: TextStyle(
-                              fontSize: 11,
-                              color: text.withAlpha(190))),
-                      if (o.reason.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(o.reason,
+                            fontSize: 11,
+                            color: text.withAlpha(190),
+                          ),
+                        ),
+                        if (o.reason.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            o.reason,
                             style: TextStyle(
-                                fontSize: 11,
-                                fontStyle: FontStyle.italic,
-                                color: text.withAlpha(170))),
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                              color: text.withAlpha(170),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                if (budget != null)
-                  Icon(
-                    within ? Icons.check_circle : Icons.error_outline,
-                    size: 18,
-                    color: within ? kGreen600 : kRed600,
-                  ),
-              ],
-            ),
-            if (budget != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                within
-                    ? 'Within your RM ${budget.toStringAsFixed(budget >= 10 ? 0 : 2)} ${o.unit} budget'
-                    : 'Over budget by RM ${(o.avgCost - budget).toStringAsFixed(2)} ${o.unit}',
-                style: TextStyle(
+                  if (budget != null)
+                    Icon(
+                      within ? Icons.check_circle : Icons.error_outline,
+                      size: 18,
+                      color: within ? kGreen600 : kRed600,
+                    ),
+                ],
+              ),
+              if (budget != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  within
+                      ? 'Within your RM ${budget.toStringAsFixed(budget >= 10 ? 0 : 2)} ${o.unit} budget'
+                      : 'Over budget by RM ${(o.avgCost - budget).toStringAsFixed(2)} ${o.unit}',
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: within ? kGreen700 : kRed700),
-              ),
+                    color: within ? kGreen700 : kRed700,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-      ));
+      );
     }
     return rows;
   }
@@ -1114,61 +1348,74 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   children: [
                     Icon(Icons.description, color: kBlue600, size: 18),
                     SizedBox(width: 8),
-                    Text('Travel Documents',
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: kSlate800)),
+                    Text(
+                      'Travel Documents',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kSlate800,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                ..._itin.documents.map((doc) => Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: kSlate50,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: kBlue100,
-                              borderRadius: BorderRadius.circular(8),
+                ..._itin.documents.map(
+                  (doc) => Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: kSlate50,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: kBlue100,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.description,
+                            size: 14,
+                            color: kBlue600,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            doc.name,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: kSlate700,
                             ),
-                            child: const Icon(Icons.description,
-                                size: 14, color: kBlue600),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(doc.name,
-                                style: const TextStyle(
-                                    fontSize: 13, color: kSlate700)),
-                          ),
-                          Row(
-                            children: [
-                              Icon(
-                                doc.verified
-                                    ? Icons.check_circle
-                                    : Icons.info_outline,
-                                size: 14,
-                                color: doc.verified ? kGreen500 : kAmber500,
+                        ),
+                        Row(
+                          children: [
+                            Icon(
+                              doc.verified
+                                  ? Icons.check_circle
+                                  : Icons.info_outline,
+                              size: 14,
+                              color: doc.verified ? kGreen500 : kAmber500,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              doc.verified ? 'Verified' : 'Pending',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: doc.verified ? kGreen700 : kAmber700,
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                doc.verified ? 'Verified' : 'Pending',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: doc.verified ? kGreen700 : kAmber700),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    )),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1183,32 +1430,42 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('🇲🇾 Malaysia Entry Tips',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: kAmber900)),
+                const Text(
+                  '🇲🇾 Malaysia Entry Tips',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: kAmber900,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 ...[
                   'Malaysian citizens: MyKad is sufficient for travel within Malaysia.',
                   'Foreign visitors: Valid passport required. Check visa requirements.',
                   'Sabah & Sarawak: Malaysian citizens need MyKad/passport even for domestic travel.',
-                ].map((tip) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('• ',
-                              style: TextStyle(
-                                  color: kAmber800, fontSize: 11)),
-                          Expanded(
-                            child: Text(tip,
-                                style: const TextStyle(
-                                    color: kAmber800, fontSize: 11)),
+                ].map(
+                  (tip) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '• ',
+                          style: TextStyle(color: kAmber800, fontSize: 11),
+                        ),
+                        Expanded(
+                          child: Text(
+                            tip,
+                            style: const TextStyle(
+                              color: kAmber800,
+                              fontSize: 11,
+                            ),
                           ),
-                        ],
-                      ),
-                    )),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1248,10 +1505,16 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     // Build aiPackingList from clothing + essentials already parsed
     final aiPackingList = <Map<String, dynamic>>[];
     if (_itin.clothingPacking.isNotEmpty) {
-      aiPackingList.add({'category': 'Clothing', 'items': _itin.clothingPacking});
+      aiPackingList.add({
+        'category': 'Clothing',
+        'items': _itin.clothingPacking,
+      });
     }
     if (_itin.essentialsPacking.isNotEmpty) {
-      aiPackingList.add({'category': 'Essentials', 'items': _itin.essentialsPacking});
+      aiPackingList.add({
+        'category': 'Essentials',
+        'items': _itin.essentialsPacking,
+      });
     }
 
     return PackingListScreen(
@@ -1274,7 +1537,13 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kSlate100),
-        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 4, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: child,
     );
@@ -1328,7 +1597,11 @@ Widget _netImg(String url) {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: const [
-            Icon(Icons.image_not_supported_outlined, size: 28, color: Color(0xFF64748B)),
+            Icon(
+              Icons.image_not_supported_outlined,
+              size: 28,
+              color: Color(0xFF64748B),
+            ),
             SizedBox(height: 4),
             Text(
               'No Photo Available',
@@ -1380,7 +1653,12 @@ class _AddStopSheetState extends State<_AddStopSheet> {
   bool _saving = false;
 
   static const _types = [
-    'sightseeing', 'food', 'culture', 'nature', 'shopping', 'rest'
+    'sightseeing',
+    'food',
+    'culture',
+    'nature',
+    'shopping',
+    'rest',
   ];
   static const _durations = ['30min', '1h', '1.5h', '2h', '3h', 'half day'];
 
@@ -1456,11 +1734,14 @@ class _AddStopSheetState extends State<_AddStopSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Add stop',
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: kSlate800)),
+          const Text(
+            'Add stop',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: kSlate800,
+            ),
+          ),
           const SizedBox(height: 12),
           Flexible(
             child: SingleChildScrollView(
@@ -1495,7 +1776,9 @@ class _AddStopSheetState extends State<_AddStopSheet> {
                           label: Text(_fmtTime(_time)),
                           onPressed: () async {
                             final picked = await showTimePicker(
-                                context: context, initialTime: _time);
+                              context: context,
+                              initialTime: _time,
+                            );
                             if (picked != null) setState(() => _time = picked);
                           },
                         ),
@@ -1505,8 +1788,10 @@ class _AddStopSheetState extends State<_AddStopSheet> {
                         child: DropdownButtonFormField<String>(
                           initialValue: _duration,
                           items: _durations
-                              .map((d) =>
-                                  DropdownMenuItem(value: d, child: Text(d)))
+                              .map(
+                                (d) =>
+                                    DropdownMenuItem(value: d, child: Text(d)),
+                              )
                               .toList(),
                           onChanged: (v) =>
                               setState(() => _duration = v ?? _duration),

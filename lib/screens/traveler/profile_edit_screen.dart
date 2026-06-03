@@ -20,7 +20,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     'None',
     'Halal',
     'Vegan',
-    'Vegetarian'
+    'Vegetarian',
   ];
 
   final List<String> _nationalities = [
@@ -43,7 +43,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     'French',
     'German',
     'Dutch',
-    'Other'
+    'Other',
   ];
 
   @override
@@ -51,11 +51,13 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     super.initState();
     final authService = Provider.of<AuthService>(context, listen: false);
     final user = authService.currentUser;
-    
+
     _nameController = TextEditingController(text: user?.name ?? '');
     _selectedNationality = user?.nationality ?? 'Malaysian';
     final rawDiet = user?.dietaryPreference ?? 'None';
-    _selectedDiet = rawDiet == 'No Restrictions' ? 'None' : (_dietaryPreferences.contains(rawDiet) ? rawDiet : 'None');
+    _selectedDiet = rawDiet == 'No Restrictions'
+        ? 'None'
+        : (_dietaryPreferences.contains(rawDiet) ? rawDiet : 'None');
   }
 
   Future<void> _handleSave() async {
@@ -97,9 +99,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -118,9 +120,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Profile'),
-      ),
+      appBar: AppBar(title: const Text('Edit Profile')),
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(20.0),
@@ -158,8 +158,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   prefixIcon: const Icon(Icons.email),
                   disabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide:
-                        const BorderSide(color: Colors.grey, width: 0.5),
+                    borderSide: const BorderSide(
+                      color: Colors.grey,
+                      width: 0.5,
+                    ),
                   ),
                 ),
               ),
@@ -167,15 +169,19 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
               // Nationality Dropdown
               DropdownButtonFormField<String>(
-                initialValue: _nationalities.contains(_selectedNationality) ? _selectedNationality : 'Malaysian',
+                initialValue: _nationalities.contains(_selectedNationality)
+                    ? _selectedNationality
+                    : 'Malaysian',
                 onChanged: (value) {
                   setState(() => _selectedNationality = value!);
                 },
                 items: _nationalities
-                    .map((nat) => DropdownMenuItem<String>(
-                          value: nat,
-                          child: Text(nat),
-                        ))
+                    .map(
+                      (nat) => DropdownMenuItem<String>(
+                        value: nat,
+                        child: Text(nat),
+                      ),
+                    )
                     .toList(),
                 decoration: InputDecoration(
                   labelText: 'Nationality',
@@ -189,15 +195,19 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
               // Dietary Preference Dropdown
               DropdownButtonFormField<String>(
-                initialValue: _dietaryPreferences.contains(_selectedDiet) ? _selectedDiet : 'None',
+                initialValue: _dietaryPreferences.contains(_selectedDiet)
+                    ? _selectedDiet
+                    : 'None',
                 onChanged: (value) {
                   setState(() => _selectedDiet = value!);
                 },
                 items: _dietaryPreferences
-                    .map((diet) => DropdownMenuItem<String>(
-                          value: diet,
-                          child: Text(diet),
-                        ))
+                    .map(
+                      (diet) => DropdownMenuItem<String>(
+                        value: diet,
+                        child: Text(diet),
+                      ),
+                    )
                     .toList(),
                 decoration: InputDecoration(
                   labelText: 'Dietary Preference',
@@ -229,9 +239,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                  ),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                   onPressed: _handleLogout,
                   child: const Text('Log Out'),
                 ),

@@ -15,8 +15,7 @@ class MapProvider extends ChangeNotifier {
   bool _isLoadingDetails = false;
   String? _error;
 
-  MapProvider({int initialDayIndex = 0})
-      : _selectedDayIndex = initialDayIndex;
+  MapProvider({int initialDayIndex = 0}) : _selectedDayIndex = initialDayIndex;
 
   // ── Getters ──────────────────────────────────────────────────────────────
 
@@ -103,7 +102,7 @@ class MapProvider extends ChangeNotifier {
   }
 
   // ── Nearby Search ────────────────────────────────────────────────────────
-  
+
   List<Activity> _nearbyPlaces = [];
   bool _isSearchingNearby = false;
 

@@ -19,11 +19,12 @@ class _CommunityScreenState extends State<CommunityScreen> {
       .toList();
 
   List<CommunityItinerary> get _filtered => kCommunityItineraries.where((it) {
-        final matchSearch = it.destination.toLowerCase().contains(_search.toLowerCase()) ||
-            it.state.toLowerCase().contains(_search.toLowerCase());
-        final matchTag = _selectedTag == null || it.tags.contains(_selectedTag);
-        return matchSearch && matchTag;
-      }).toList();
+    final matchSearch =
+        it.destination.toLowerCase().contains(_search.toLowerCase()) ||
+        it.state.toLowerCase().contains(_search.toLowerCase());
+    final matchTag = _selectedTag == null || it.tags.contains(_selectedTag);
+    return matchSearch && matchTag;
+  }).toList();
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +55,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         child: Center(
                           child: Text(
                             'No itineraries found for "$_search".',
-                            style: const TextStyle(color: kSlate400, fontSize: 13),
+                            style: const TextStyle(
+                              color: kSlate400,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ),
@@ -89,7 +93,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
           const Text(
             'Community 🇲🇾',
             style: TextStyle(
-                color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 4),
           const Text(
@@ -121,16 +128,20 @@ class _CommunityScreenState extends State<CommunityScreen> {
         ),
         child: Column(
           children: [
-            Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold)),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: Color(0xFFC7D2FE), fontSize: 9)),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFC7D2FE), fontSize: 9),
+            ),
           ],
         ),
       ),
@@ -145,7 +156,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kSlate100),
-        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 4, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       child: Row(
@@ -208,11 +225,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
               ? [BoxShadow(color: kIndigo600.withAlpha(51), blurRadius: 4)]
               : null,
         ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: sel ? Colors.white : kSlate500)),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: sel ? Colors.white : kSlate500,
+          ),
+        ),
       ),
     );
   }
@@ -221,9 +241,19 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Widget _buildTopContributors() {
     const contributors = [
-      {'name': 'Mei Ling Tan', 'avatar': 'ML', 'state': 'Penang', 'rating': '5.0'},
+      {
+        'name': 'Mei Ling Tan',
+        'avatar': 'ML',
+        'state': 'Penang',
+        'rating': '5.0',
+      },
       {'name': 'Ahmad Farid', 'avatar': 'AF', 'state': 'KL', 'rating': '4.9'},
-      {'name': 'Siti Rahayu', 'avatar': 'SR', 'state': 'Melaka', 'rating': '4.9'},
+      {
+        'name': 'Siti Rahayu',
+        'avatar': 'SR',
+        'state': 'Melaka',
+        'rating': '4.9',
+      },
     ];
 
     return Container(
@@ -232,7 +262,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kSlate100),
-        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 4, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,58 +277,81 @@ class _CommunityScreenState extends State<CommunityScreen> {
             children: [
               Icon(Icons.trending_up, color: kIndigo600, size: 16),
               SizedBox(width: 8),
-              Text('Top Malaysia Travel Guides',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: kSlate800)),
+              Text(
+                'Top Malaysia Travel Guides',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: kSlate800,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
           Row(
-            children: contributors.map((c) => Expanded(
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF818CF8), kBlue600],
+            children: contributors
+                .map(
+                  (c) => Expanded(
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF818CF8), kBlue600],
+                            ),
+                            shape: BoxShape.circle,
                           ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(c['avatar']!,
+                          child: Center(
+                            child: Text(
+                              c['avatar']!,
                               style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold)),
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(c['name']!.split(' ').first,
+                        const SizedBox(height: 6),
+                        Text(
+                          c['name']!.split(' ').first,
                           style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: kSlate700)),
-                      const SizedBox(height: 2),
-                      Text(c['state']!,
-                          style: const TextStyle(fontSize: 9, color: kSlate400)),
-                      const SizedBox(height: 3),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.star, size: 11, color: Color(0xFFFBBF24)),
-                          const SizedBox(width: 2),
-                          Text(c['rating']!,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: kSlate700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          c['state']!,
+                          style: const TextStyle(fontSize: 9, color: kSlate400),
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.star,
+                              size: 11,
+                              color: Color(0xFFFBBF24),
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              c['rating']!,
                               style: const TextStyle(
-                                  fontSize: 9, color: kSlate500)),
-                        ],
-                      ),
-                    ],
+                                fontSize: 9,
+                                color: kSlate500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                )).toList(),
+                )
+                .toList(),
           ),
         ],
       ),
@@ -303,16 +362,20 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   List<Widget> _buildItineraryCards() {
     return _filtered
-        .map((it) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _ItineraryCard(
-                item: it,
-                liked: _likedIds.contains(it.id),
-                onLike: () => setState(() => _likedIds.contains(it.id)
+        .map(
+          (it) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _ItineraryCard(
+              item: it,
+              liked: _likedIds.contains(it.id),
+              onLike: () => setState(
+                () => _likedIds.contains(it.id)
                     ? _likedIds.remove(it.id)
-                    : _likedIds.add(it.id)),
+                    : _likedIds.add(it.id),
               ),
-            ))
+            ),
+          ),
+        )
         .toList();
   }
 
@@ -326,9 +389,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: kIndigo600.withAlpha(51),
-              blurRadius: 12,
-              offset: const Offset(0, 4)),
+            color: kIndigo600.withAlpha(51),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Row(
@@ -337,15 +401,19 @@ class _CommunityScreenState extends State<CommunityScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: const [
-                Text('Share Your Malaysia Journey',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold)),
+                Text(
+                  'Share Your Malaysia Journey',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 SizedBox(height: 4),
-                Text('Help other Malaysians explore their own backyard',
-                    style: TextStyle(
-                        color: Color(0xFFC7D2FE), fontSize: 11)),
+                Text(
+                  'Help other Malaysians explore their own backyard',
+                  style: TextStyle(color: Color(0xFFC7D2FE), fontSize: 11),
+                ),
               ],
             ),
           ),
@@ -355,11 +423,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Text('Publish',
-                style: TextStyle(
-                    color: kIndigo600,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Publish',
+              style: TextStyle(
+                color: kIndigo600,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -373,7 +444,11 @@ class _ItineraryCard extends StatelessWidget {
   final CommunityItinerary item;
   final bool liked;
   final VoidCallback onLike;
-  const _ItineraryCard({required this.item, required this.liked, required this.onLike});
+  const _ItineraryCard({
+    required this.item,
+    required this.liked,
+    required this.onLike,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -382,7 +457,13 @@ class _ItineraryCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kSlate100),
-        boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 4, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
@@ -396,8 +477,7 @@ class _ItineraryCard extends StatelessWidget {
                   Image.network(
                     item.image,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        Container(color: kSlate200),
+                    errorBuilder: (_, __, ___) => Container(color: kSlate200),
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -410,29 +490,41 @@ class _ItineraryCard extends StatelessWidget {
                   ),
                   // rating
                   Positioned(
-                    top: 10, right: 10,
+                    top: 10,
+                    right: 10,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withAlpha(230),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.star, size: 11, color: Color(0xFFFBBF24)),
+                          const Icon(
+                            Icons.star,
+                            size: 11,
+                            color: Color(0xFFFBBF24),
+                          ),
                           const SizedBox(width: 3),
-                          Text(item.rating.toStringAsFixed(1),
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: kSlate700)),
+                          Text(
+                            item.rating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: kSlate700,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
                   // like button
                   Positioned(
-                    top: 10, left: 10,
+                    top: 10,
+                    left: 10,
                     child: GestureDetector(
                       onTap: onLike,
                       child: Container(
@@ -445,35 +537,55 @@ class _ItineraryCard extends StatelessWidget {
                         child: Icon(
                           liked ? Icons.favorite : Icons.favorite_border,
                           size: 16,
-                          color: liked
-                              ? const Color(0xFFFC8181)
-                              : Colors.white,
+                          color: liked ? const Color(0xFFFC8181) : Colors.white,
                         ),
                       ),
                     ),
                   ),
                   // destination info
                   Positioned(
-                    bottom: 10, left: 14, right: 14,
+                    bottom: 10,
+                    left: 14,
+                    right: 14,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(item.destination,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold)),
+                        Text(
+                          item.destination,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         Row(
                           children: [
-                            Text('by ${item.author}',
-                                style: const TextStyle(
-                                    color: Colors.white70, fontSize: 10)),
-                            const Text(' · ',
-                                style: TextStyle(color: Colors.white38, fontSize: 10)),
-                            const Icon(Icons.location_on, size: 9, color: Colors.white60),
-                            Text(item.state,
-                                style: const TextStyle(
-                                    color: Colors.white70, fontSize: 10)),
+                            Text(
+                              'by ${item.author}',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 10,
+                              ),
+                            ),
+                            const Text(
+                              ' · ',
+                              style: TextStyle(
+                                color: Colors.white38,
+                                fontSize: 10,
+                              ),
+                            ),
+                            const Icon(
+                              Icons.location_on,
+                              size: 9,
+                              color: Colors.white60,
+                            ),
+                            Text(
+                              item.state,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 10,
+                              ),
+                            ),
                           ],
                         ),
                       ],
@@ -487,38 +599,52 @@ class _ItineraryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: kSlate600)),
+                  Text(
+                    item.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: kSlate600),
+                  ),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: kSlate100,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text(item.transport,
-                        style: const TextStyle(fontSize: 10, color: kSlate600)),
+                    child: Text(
+                      item.transport,
+                      style: const TextStyle(fontSize: 10, color: kSlate600),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
                     children: item.tags
-                        .map((tag) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEEF2FF),
-                                borderRadius: BorderRadius.circular(8),
+                        .map(
+                          (tag) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEEF2FF),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              tag,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: kIndigo600,
                               ),
-                              child: Text(tag,
-                                  style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: kIndigo600)),
-                            ))
+                            ),
+                          ),
+                        )
                         .toList(),
                   ),
                   const SizedBox(height: 10),
@@ -528,21 +654,28 @@ class _ItineraryCard extends StatelessWidget {
                       const SizedBox(width: 12),
                       _meta(Icons.group, '${item.reviews}'),
                       const SizedBox(width: 12),
-                      _meta(Icons.thumb_up,
-                          '${liked ? item.likes + 1 : item.likes}'),
+                      _meta(
+                        Icons.thumb_up,
+                        '${liked ? item.likes + 1 : item.likes}',
+                      ),
                       const Spacer(),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: kIndigo600,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text('Clone',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600)),
+                        child: const Text(
+                          'Clone',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ],
                   ),
