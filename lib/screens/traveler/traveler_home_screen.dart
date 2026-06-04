@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
 import '../../services/auth_service.dart';
 import '../../utils/trip_rebuild.dart';
+import '../../widgets/dietary_badge.dart';
 import 'itinerary_screen.dart';
 import 'my_trips_screen.dart';
 import 'plan_trip_screen.dart';
@@ -16,6 +17,7 @@ class TravelerHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final authService = Provider.of<AuthService>(context);
     final userName = authService.currentUser?.name ?? 'Traveler';
+    final dietaryPreference = authService.currentUser?.dietaryPreference;
 
     return Scaffold(
       backgroundColor: kSlate50,
@@ -24,7 +26,7 @@ class TravelerHomeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _HeroSection(userName: userName),
+              _HeroSection(userName: userName, dietaryPreference: dietaryPreference),
               _ContentSection(userName: userName),
             ],
           ),
@@ -38,7 +40,8 @@ class TravelerHomeScreen extends StatelessWidget {
 
 class _HeroSection extends StatelessWidget {
   final String userName;
-  const _HeroSection({required this.userName});
+  final String? dietaryPreference;
+  const _HeroSection({required this.userName, this.dietaryPreference});
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +82,16 @@ class _HeroSection extends StatelessWidget {
                     'Explore Malaysia — 16 states await',
                     style: TextStyle(color: Colors.blue[200], fontSize: 12),
                   ),
+                  // Dietary preference badge
+                  if (dietaryPreference != null &&
+                      dietaryPreference != 'None') ...[  
+                    const SizedBox(height: 8),
+                    DietaryBadge(
+                      dietary: dietaryPreference!,
+                      compact: true,
+                      onDark: true,
+                    ),
+                  ],
                 ],
               ),
               Container(

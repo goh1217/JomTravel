@@ -10,6 +10,7 @@ import '../../services/places_service.dart';
 import '../../utils/trip_rebuild.dart';
 import 'itinerary_screen.dart' hide kSlate300;
 import '../../widgets/places_autocomplete_field.dart';
+import '../../widgets/dietary_badge.dart';
 
 /// The middle step of the AI planning flow.
 ///
@@ -382,6 +383,18 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
             'Tick the attractions you want. Untick to remove. Tap ＋ to add your own.',
             style: TextStyle(color: Colors.white70, fontSize: 11),
           ),
+          if (widget.dietary.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: widget.dietary
+                  .map(
+                    (d) => DietaryBadge(dietary: d, compact: true, onDark: true),
+                  )
+                  .toList(),
+            ),
+          ],
         ],
       ),
     );
