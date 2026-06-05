@@ -109,13 +109,21 @@ class MapProvider extends ChangeNotifier {
   List<Activity> get nearbyPlaces => _nearbyPlaces;
   bool get isSearchingNearby => _isSearchingNearby;
 
-  Future<void> searchNearby(double lat, double lng) async {
+  Future<void> searchNearby(
+    double lat,
+    double lng, {
+    String? dietaryPreference,
+  }) async {
     _isSearchingNearby = true;
     _nearbyPlaces.clear();
     notifyListeners();
 
     try {
-      final results = await _placesService.searchNearbyPlaces(lat, lng);
+      final results = await _placesService.searchNearbyPlaces(
+        lat,
+        lng,
+        dietaryPreference: dietaryPreference,
+      );
       if (results != null) {
         _nearbyPlaces = results;
       }

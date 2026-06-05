@@ -256,11 +256,64 @@ class PlacesService {
     return null;
   }
 
+  // ── Dietary filter helpers ────────────────────────────────────────────────
+
+  /// Returns true if the Google Places primaryType is a food/restaurant place.
+  bool _isFoodPrimaryType(String primaryType) {
+    return primaryType.contains('restaurant') ||
+        primaryType.contains('cafe') ||
+        primaryType.contains('food') ||
+        primaryType.contains('bakery') ||
+        primaryType.contains('meal');
+  }
+
+  /// Returns true if the place should be shown for the given [dietary] preference.
+  /// Non-food places always pass. Only restaurants/cafes are subject to filtering.
+  ///
+  /// - Halal   → keyword match in displayName or editorialSummary
+  /// - Vegetarian → uses servesVegetarianFood boolean (null = unknown → pass)
+  /// - Vegan   → servesVegetarianFood != false AND keyword match
+  /// - Gluten-Free → no reliable API field → always pass
+  bool _passesDietaryFilter(
+    Map<String, dynamic> place,
+    String primaryType,
+    String? dietary,
+  ) {
+    if (!_isFoodPrimaryType(primaryType)) return true;
+    if (dietary == null || dietary == 'None' || dietary == 'No Restrictions') {
+      return true;
+    }
+
+    final nameLower =
+        ((place['displayName']?['text'] as String?) ?? '').toLowerCase();
+    final summaryLower =
+        ((place['editorialSummary']?['text'] as String?) ?? '').toLowerCase();
+
+    switch (dietary) {
+      case 'Halal':
+        return nameLower.contains('halal') || summaryLower.contains('halal');
+      case 'Vegetarian':
+        final servesVeg = place['servesVegetarianFood'] as bool?;
+        return servesVeg != false; // false is blocked; null (unknown) passes
+      case 'Vegan':
+        final servesVeg = place['servesVegetarianFood'] as bool?;
+        if (servesVeg == false) return false;
+        return nameLower.contains('vegan') || summaryLower.contains('vegan');
+      case 'Gluten-Free':
+        return true; // no reliable API field
+      default:
+        return true;
+    }
+  }
+
   /// Searches for nearby places around a specific coordinate.
+  /// When [dietaryPreference] is set, restaurant/cafe results are filtered
+  /// to only show options matching that preference.
   Future<List<Activity>?> searchNearbyPlaces(
     double lat,
     double lng, {
     double radius = 1000.0,
+    String? dietaryPreference,
   }) async {
     if (_apiKey.isEmpty) return null;
 
@@ -273,8 +326,11 @@ class PlacesService {
         headers: {
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': _apiKey,
+          // Added servesVegetarianFood and editorialSummary for dietary filtering
           'X-Goog-FieldMask':
-              'places.id,places.displayName,places.location,places.primaryType,places.shortFormattedAddress',
+              'places.id,places.displayName,places.location,places.primaryType,'
+              'places.shortFormattedAddress,places.servesVegetarianFood,'
+              'places.editorialSummary',
         },
         body: jsonEncode({
           'locationRestriction': {
@@ -283,9 +339,7 @@ class PlacesService {
               'radius': radius,
             },
           },
-          // Only return places that are somewhat relevant for travel (optional)
-          // 'includedTypes': ['restaurant', 'tourist_attraction', 'museum', 'park', 'cafe'],
-          'maxResultCount': 10,
+          'maxResultCount': 20,
         }),
       );
 
@@ -295,13 +349,21 @@ class PlacesService {
 
         if (places == null) return [];
 
-        return places.map((p) {
+        final results = <Activity>[];
+        for (final raw in places) {
+          final p = raw as Map<String, dynamic>;
+          final primaryType = p['primaryType'] as String? ?? '';
+
+          // Apply dietary filter — only affects food-type places
+          if (!_passesDietaryFilter(p, primaryType, dietaryPreference)) {
+            continue;
+          }
+
           final id = p['id'] as String;
           final displayName =
               p['displayName']?['text'] as String? ?? 'Unknown Place';
           final loc = p['location'] as Map<String, dynamic>?;
           final address = p['shortFormattedAddress'] as String? ?? '';
-          final primaryType = p['primaryType'] as String? ?? 'sightseeing';
 
           // Map API primary types to our internal types
           String type = 'sightseeing';
@@ -321,20 +383,22 @@ class PlacesService {
             type = 'nature';
           }
 
-          return Activity(
-            time: 'Nearby', // Generic time since it's not scheduled
-            title: displayName,
-            location: address,
-            duration: '1h', // Generic duration
-            type: type,
-            image:
-                '', // Can't fetch photo easily without making more API calls, detail sheet will fetch it
-            description: 'Discovered nearby place.',
-            lat: loc?['latitude'] as double?,
-            lng: loc?['longitude'] as double?,
-            placeId: id,
+          results.add(
+            Activity(
+              time: 'Nearby',
+              title: displayName,
+              location: address,
+              duration: '1h',
+              type: type,
+              image: '',
+              description: 'Discovered nearby place.',
+              lat: loc?['latitude'] as double?,
+              lng: loc?['longitude'] as double?,
+              placeId: id,
+            ),
           );
-        }).toList();
+        }
+        return results;
       } else {
         debugPrint(
           '[PlacesService] searchNearbyPlaces HTTP ${response.statusCode}: ${response.body}',

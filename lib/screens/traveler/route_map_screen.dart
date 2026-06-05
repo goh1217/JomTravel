@@ -8,6 +8,8 @@ import 'package:provider/provider.dart';
 
 import '../../data/malaysia_data.dart';
 import '../../providers/map_provider.dart';
+import '../../services/auth_service.dart';
+import '../../widgets/dietary_badge.dart';
 import '../../widgets/place_detail_sheet.dart';
 
 /// Full-screen Google Maps view for an itinerary.
@@ -210,6 +212,12 @@ class _RouteMapViewState extends State<_RouteMapView> {
     final currentDay = days[dayIndex.clamp(0, days.length - 1)];
     final activities = currentDay.activities;
 
+    // Read dietary preference for filter badge and nearby search
+    final dietaryPref =
+        context.watch<AuthService>().currentUser?.dietaryPreference;
+    final hasDietaryFilter =
+        dietaryPref != null && dietaryPref != 'None';
+
     // Build marker set for current day
     final markers = <Marker>{};
     if (_iconsReady) {
@@ -308,13 +316,21 @@ class _RouteMapViewState extends State<_RouteMapView> {
               if (prov.hasSelection) {
                 prov.clearSelection();
               } else {
-                prov.searchNearby(latLng.latitude, latLng.longitude);
+                // Pass dietary preference so food results are filtered
+                prov.searchNearby(
+                  latLng.latitude,
+                  latLng.longitude,
+                  dietaryPreference: dietaryPref,
+                );
+                final filterNote = hasDietaryFilter
+                    ? ' ($dietaryPref filter applied)'
+                    : '';
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
+                  SnackBar(
                     content: Text(
-                      'Searching nearby places… tap a cyan marker to view details',
+                      'Searching nearby places$filterNote… tap a cyan marker to view details',
                     ),
-                    duration: Duration(seconds: 2),
+                    duration: const Duration(seconds: 2),
                   ),
                 );
               }
@@ -430,6 +446,21 @@ class _RouteMapViewState extends State<_RouteMapView> {
                         color: kBlue600,
                       ),
                     ),
+                  ),
+                ),
+              ),
+            ),
+
+          // ── Active dietary filter badge ──
+          if (hasDietaryFilter)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 60, left: 12),
+                  child: DietaryBadge(
+                    dietary: dietaryPref ?? '',
+                    compact: true,
                   ),
                 ),
               ),

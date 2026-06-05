@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
 import '../../data/malaysia_data.dart';
 import '../../models/app_user.dart';
 import '../../models/attraction_candidate.dart';
+import '../../services/auth_service.dart';
 import '../../services/gemini_trip_service.dart';
 import '../../widgets/places_autocomplete_field.dart';
 import 'attraction_selection_screen.dart';
@@ -32,6 +34,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   TimeOfDay _departureTime = const TimeOfDay(hour: 18, minute: 0);
 
   int _travelers = 1;
+  bool _prefilledFromProfile = false;
   final List<String> _dietary = [];
   final List<String> _interests = [];
 
@@ -75,6 +78,25 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     'Gluten-Free',
     'No Restrictions',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Pre-fill dietary preference from the user's saved profile
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final pref = Provider.of<AuthService>(
+        context,
+        listen: false,
+      ).currentUser?.dietaryPreference;
+      if (pref != null && pref != 'None' && _dietOptions.contains(pref)) {
+        setState(() {
+          if (!_dietary.contains(pref)) _dietary.add(pref);
+          _prefilledFromProfile = true;
+        });
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -650,7 +672,33 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           ),
         ),
         const SizedBox(height: 20),
-        _label('Dietary Preferences'),
+        Row(
+          children: [
+            _label('Dietary Preferences'),
+            if (_prefilledFromProfile) ...[  
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: kGreen50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: kGreen500),
+                ),
+                child: const Text(
+                  '✓ From your profile',
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: kGreen700,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
