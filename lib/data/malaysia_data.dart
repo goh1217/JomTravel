@@ -49,7 +49,13 @@ class MalaysiaState {
   final String emoji;
   final String region;
   final String highlight;
-  const MalaysiaState(this.id, this.name, this.emoji, this.region, this.highlight);
+  const MalaysiaState(
+    this.id,
+    this.name,
+    this.emoji,
+    this.region,
+    this.highlight,
+  );
 }
 
 class TransportOption {
@@ -96,8 +102,10 @@ class Activity {
   final List<String> photos;
   final double? lat;
   final double? lng;
+
   /// The city used to resolve the Place ID at runtime (e.g. "Kuala Lumpur").
   final String? city;
+
   /// Explicit Place ID if already known (e.g., from Nearby Search).
   final String? placeId;
 
@@ -219,6 +227,7 @@ class DayPlan {
   final int day;
   final String date;
   final List<Activity> activities;
+
   /// Encoded polyline from Directions API — reserved for future route drawing.
   final String? routePolyline;
   const DayPlan({
@@ -328,21 +337,81 @@ class CommunityItinerary {
 // ── States ────────────────────────────────────────────────────────────────────
 
 const kMalaysiaStates = <MalaysiaState>[
-  MalaysiaState('kuala-lumpur', 'Kuala Lumpur', '🏙️', 'Federal Territory', 'Twin Towers, Batu Caves'),
-  MalaysiaState('selangor', 'Selangor', '🌆', 'Central', 'Shah Alam, Sunway Lagoon'),
+  MalaysiaState(
+    'kuala-lumpur',
+    'Kuala Lumpur',
+    '🏙️',
+    'Federal Territory',
+    'Twin Towers, Batu Caves',
+  ),
+  MalaysiaState(
+    'selangor',
+    'Selangor',
+    '🌆',
+    'Central',
+    'Shah Alam, Sunway Lagoon',
+  ),
   MalaysiaState('penang', 'Penang', '🎨', 'North', 'George Town, Penang Hill'),
   MalaysiaState('perak', 'Perak', '☕', 'North', 'Ipoh, Gua Tempurung'),
   MalaysiaState('johor', 'Johor', '🦁', 'South', 'Johor Bahru, Desaru'),
-  MalaysiaState('pahang', 'Pahang', '🌿', 'East Coast', 'Cameron Highlands, Genting'),
-  MalaysiaState('terengganu', 'Terengganu', '🏝️', 'East Coast', 'Redang, Perhentian'),
-  MalaysiaState('kelantan', 'Kelantan', '🎭', 'East Coast', 'Kota Bharu, Craft Village'),
-  MalaysiaState('kedah', 'Kedah / Langkawi', '⛵', 'North', 'Langkawi, Alor Setar'),
+  MalaysiaState(
+    'pahang',
+    'Pahang',
+    '🌿',
+    'East Coast',
+    'Cameron Highlands, Genting',
+  ),
+  MalaysiaState(
+    'terengganu',
+    'Terengganu',
+    '🏝️',
+    'East Coast',
+    'Redang, Perhentian',
+  ),
+  MalaysiaState(
+    'kelantan',
+    'Kelantan',
+    '🎭',
+    'East Coast',
+    'Kota Bharu, Craft Village',
+  ),
+  MalaysiaState(
+    'kedah',
+    'Kedah / Langkawi',
+    '⛵',
+    'North',
+    'Langkawi, Alor Setar',
+  ),
   MalaysiaState('melaka', 'Melaka', '🏛️', 'South', 'Jonker Street, A Famosa'),
-  MalaysiaState('negeri-sembilan', 'Negeri Sembilan', '🏡', 'Central', 'Seremban, Port Dickson'),
-  MalaysiaState('sabah', 'Sabah', '🏔️', 'East Malaysia', 'Mt Kinabalu, Sipadan'),
-  MalaysiaState('sarawak', 'Sarawak', '🦧', 'East Malaysia', 'Kuching, Mulu Caves'),
+  MalaysiaState(
+    'negeri-sembilan',
+    'Negeri Sembilan',
+    '🏡',
+    'Central',
+    'Seremban, Port Dickson',
+  ),
+  MalaysiaState(
+    'sabah',
+    'Sabah',
+    '🏔️',
+    'East Malaysia',
+    'Mt Kinabalu, Sipadan',
+  ),
+  MalaysiaState(
+    'sarawak',
+    'Sarawak',
+    '🦧',
+    'East Malaysia',
+    'Kuching, Mulu Caves',
+  ),
   MalaysiaState('perlis', 'Perlis', '🌾', 'North', 'Kangar, Wang Kelian'),
-  MalaysiaState('putrajaya', 'Putrajaya', '🕌', 'Federal Territory', 'Pink Mosque, Gardens'),
+  MalaysiaState(
+    'putrajaya',
+    'Putrajaya',
+    '🕌',
+    'Federal Territory',
+    'Pink Mosque, Gardens',
+  ),
 ];
 
 // ── Transport options ─────────────────────────────────────────────────────────
@@ -353,37 +422,91 @@ List<TransportOption> getTransportOptions(String budget, String stateId) {
 
   if (budget == 'budget') {
     return [
-      const TransportOption(icon: '🚌', label: 'RapidKL Bus', detail: 'RM 1.00–2.50 / ride',
-          bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+      const TransportOption(
+        icon: '🚌',
+        label: 'RapidKL Bus',
+        detail: 'RM 1.00–2.50 / ride',
+        bgColor: kGreen50,
+        textColor: kGreen700,
+        borderColor: kGreen200,
+      ),
       if (hasLRT)
-        const TransportOption(icon: '🚇', label: 'LRT / MRT', detail: 'RM 1.20–5.00 / trip',
-            bgColor: kBlue50, textColor: kBlue700, borderColor: kBlue200),
+        const TransportOption(
+          icon: '🚇',
+          label: 'LRT / MRT',
+          detail: 'RM 1.20–5.00 / trip',
+          bgColor: kBlue50,
+          textColor: kBlue700,
+          borderColor: kBlue200,
+        ),
       if (!hasLRT && hasBRT)
-        const TransportOption(icon: '🚌', label: 'Rapid Penang', detail: 'RM 1.40–2.50 / ride',
-            bgColor: Color(0xFFF0FDFA), textColor: Color(0xFF0F766E), borderColor: Color(0xFF99F6E4)),
+        const TransportOption(
+          icon: '🚌',
+          label: 'Rapid Penang',
+          detail: 'RM 1.40–2.50 / ride',
+          bgColor: Color(0xFFF0FDFA),
+          textColor: Color(0xFF0F766E),
+          borderColor: Color(0xFF99F6E4),
+        ),
       if (!hasLRT && !hasBRT)
-        const TransportOption(icon: '🚌', label: 'Express Bus', detail: 'RM 3–8 / trip',
-            bgColor: kAmber50, textColor: kAmber700, borderColor: kAmber200),
+        const TransportOption(
+          icon: '🚌',
+          label: 'Express Bus',
+          detail: 'RM 3–8 / trip',
+          bgColor: kAmber50,
+          textColor: kAmber700,
+          borderColor: kAmber200,
+        ),
     ];
   }
   if (budget == 'moderate') {
     return [
-      const TransportOption(icon: '🚗', label: 'Grab', detail: 'RM 8–25 / ride',
-          bgColor: kGreen50, textColor: kGreen700, borderColor: kGreen200),
+      const TransportOption(
+        icon: '🚗',
+        label: 'Grab',
+        detail: 'RM 8–25 / ride',
+        bgColor: kGreen50,
+        textColor: kGreen700,
+        borderColor: kGreen200,
+      ),
       if (hasLRT)
-        const TransportOption(icon: '🚇', label: 'LRT / MRT', detail: 'RM 1.20–5.00 / trip',
-            bgColor: kBlue50, textColor: kBlue700, borderColor: kBlue200)
+        const TransportOption(
+          icon: '🚇',
+          label: 'LRT / MRT',
+          detail: 'RM 1.20–5.00 / trip',
+          bgColor: kBlue50,
+          textColor: kBlue700,
+          borderColor: kBlue200,
+        )
       else
-        const TransportOption(icon: '🚌', label: 'Local Bus', detail: 'RM 1–3 / ride',
-            bgColor: kSlate100, textColor: kSlate600, borderColor: kSlate200),
+        const TransportOption(
+          icon: '🚌',
+          label: 'Local Bus',
+          detail: 'RM 1–3 / ride',
+          bgColor: kSlate100,
+          textColor: kSlate600,
+          borderColor: kSlate200,
+        ),
     ];
   }
   // luxury
   return const [
-    TransportOption(icon: '🚙', label: 'Rent-a-Car', detail: 'RM 80–200 / day',
-        bgColor: Color(0xFFFAF5FF), textColor: kPurple700, borderColor: Color(0xFFE9D5FF)),
-    TransportOption(icon: '⭐', label: 'Grab Premium', detail: 'RM 25–60 / ride',
-        bgColor: kAmber50, textColor: kAmber700, borderColor: kAmber200),
+    TransportOption(
+      icon: '🚙',
+      label: 'Rent-a-Car',
+      detail: 'RM 80–200 / day',
+      bgColor: Color(0xFFFAF5FF),
+      textColor: kPurple700,
+      borderColor: Color(0xFFE9D5FF),
+    ),
+    TransportOption(
+      icon: '⭐',
+      label: 'Grab Premium',
+      detail: 'RM 25–60 / ride',
+      bgColor: kAmber50,
+      textColor: kAmber700,
+      borderColor: kAmber200,
+    ),
   ];
 }
 
@@ -510,7 +633,8 @@ const _kDefaultDocs = <TripDocument>[
 const kKLItinerary = TripItinerary(
   destination: 'Kuala Lumpur, Malaysia',
   stateId: 'kuala-lumpur',
-  coverImage: 'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
+  coverImage:
+      'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
   weatherTemp: '32°C',
   weatherCondition: 'Partly Cloudy',
   weatherRain: 40,
@@ -528,73 +652,118 @@ const kKLItinerary = TripItinerary(
     'Insect repellent',
   ],
   days: [
-    DayPlan(day: 1, date: 'Apr 15', activities: [
-      Activity(
-        time: '09:00', title: 'Petronas Twin Towers & KLCC',
-        location: 'KLCC, KL', duration: '2h', type: 'sightseeing',
-        image: 'https://images.unsplash.com/photo-1736249296811-409726108046?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: 'Visit the iconic 88-floor towers and KLCC park.',
-        lat: 3.1579, lng: 101.7118,
-        city: 'Kuala Lumpur',
-      ),
-      Activity(
-        time: '12:00', title: 'Lunch at Jalan Alor Food Street',
-        location: 'Bukit Bintang, KL', duration: '1.5h', type: 'food',
-        image: 'https://images.unsplash.com/photo-1689198920518-39a33be29d2b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: 'Hawker food heaven — satay, char kuey teow, durian.',
-        lat: 3.1455, lng: 101.7086,
-        city: 'Kuala Lumpur',
-      ),
-      Activity(
-        time: '14:30', title: 'KL Tower Observation Deck',
-        location: 'Bukit Nanas, KL', duration: '1.5h', type: 'sightseeing',
-        image: 'https://images.unsplash.com/photo-1740447160347-150f1f29be92?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: '421m tower with panoramic views over KL city.',
-        lat: 3.1529, lng: 101.7038,
-        city: 'Kuala Lumpur',
-      ),
-      Activity(
-        time: '17:30', title: 'Bukit Bintang Shopping Strip',
-        location: 'Bukit Bintang, KL', duration: '2h', type: 'shopping',
-        image: 'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: 'Pavilion KL, Starhill Gallery & street vendors.',
-        lat: 3.1487, lng: 101.7117,
-        city: 'Kuala Lumpur',
-      ),
-    ]),
-    DayPlan(day: 2, date: 'Apr 16', activities: [
-      Activity(
-        time: '08:00', title: 'Batu Caves Temple Complex',
-        location: 'Gombak, KL', duration: '2h', type: 'culture',
-        image: 'https://images.unsplash.com/photo-1651607770337-2b3c011c4322?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: 'Iconic Hindu temple — 272 steps to limestone caves.',
-        lat: 3.2374, lng: 101.6840,
-        city: 'Kuala Lumpur',
-      ),
-      Activity(
-        time: '11:00', title: 'Merdeka Square & Masjid Jamek',
-        location: 'City Centre, KL', duration: '1.5h', type: 'culture',
-        image: 'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: 'Historic square where Malaysian independence was declared.',
-        lat: 3.1478, lng: 101.6930,
-        city: 'Kuala Lumpur',
-      ),
-      Activity(
-        time: '13:00', title: 'Petaling Street Chinatown',
-        location: 'Chinatown, KL', duration: '2h', type: 'shopping',
-        image: 'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: 'Vibrant street market with local souvenirs and food.',
-        lat: 3.1446, lng: 101.6985,
-        city: 'Kuala Lumpur',
-      ),
-    ]),
+    DayPlan(
+      day: 1,
+      date: 'Apr 15',
+      activities: [
+        Activity(
+          time: '09:00',
+          title: 'Petronas Twin Towers & KLCC',
+          location: 'KLCC, KL',
+          duration: '2h',
+          type: 'sightseeing',
+          image:
+              'https://images.unsplash.com/photo-1736249296811-409726108046?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description: 'Visit the iconic 88-floor towers and KLCC park.',
+          lat: 3.1579,
+          lng: 101.7118,
+          city: 'Kuala Lumpur',
+        ),
+        Activity(
+          time: '12:00',
+          title: 'Lunch at Jalan Alor Food Street',
+          location: 'Bukit Bintang, KL',
+          duration: '1.5h',
+          type: 'food',
+          image:
+              'https://images.unsplash.com/photo-1689198920518-39a33be29d2b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description: 'Hawker food heaven — satay, char kuey teow, durian.',
+          lat: 3.1455,
+          lng: 101.7086,
+          city: 'Kuala Lumpur',
+        ),
+        Activity(
+          time: '14:30',
+          title: 'KL Tower Observation Deck',
+          location: 'Bukit Nanas, KL',
+          duration: '1.5h',
+          type: 'sightseeing',
+          image:
+              'https://images.unsplash.com/photo-1740447160347-150f1f29be92?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description: '421m tower with panoramic views over KL city.',
+          lat: 3.1529,
+          lng: 101.7038,
+          city: 'Kuala Lumpur',
+        ),
+        Activity(
+          time: '17:30',
+          title: 'Bukit Bintang Shopping Strip',
+          location: 'Bukit Bintang, KL',
+          duration: '2h',
+          type: 'shopping',
+          image:
+              'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description: 'Pavilion KL, Starhill Gallery & street vendors.',
+          lat: 3.1487,
+          lng: 101.7117,
+          city: 'Kuala Lumpur',
+        ),
+      ],
+    ),
+    DayPlan(
+      day: 2,
+      date: 'Apr 16',
+      activities: [
+        Activity(
+          time: '08:00',
+          title: 'Batu Caves Temple Complex',
+          location: 'Gombak, KL',
+          duration: '2h',
+          type: 'culture',
+          image:
+              'https://images.unsplash.com/photo-1651607770337-2b3c011c4322?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description: 'Iconic Hindu temple — 272 steps to limestone caves.',
+          lat: 3.2374,
+          lng: 101.6840,
+          city: 'Kuala Lumpur',
+        ),
+        Activity(
+          time: '11:00',
+          title: 'Merdeka Square & Masjid Jamek',
+          location: 'City Centre, KL',
+          duration: '1.5h',
+          type: 'culture',
+          image:
+              'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description:
+              'Historic square where Malaysian independence was declared.',
+          lat: 3.1478,
+          lng: 101.6930,
+          city: 'Kuala Lumpur',
+        ),
+        Activity(
+          time: '13:00',
+          title: 'Petaling Street Chinatown',
+          location: 'Chinatown, KL',
+          duration: '2h',
+          type: 'shopping',
+          image:
+              'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description: 'Vibrant street market with local souvenirs and food.',
+          lat: 3.1446,
+          lng: 101.6985,
+          city: 'Kuala Lumpur',
+        ),
+      ],
+    ),
   ],
 );
 
 const kPenangItinerary = TripItinerary(
   destination: 'Penang, Malaysia',
   stateId: 'penang',
-  coverImage: 'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
+  coverImage:
+      'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
   weatherTemp: '30°C',
   weatherCondition: 'Sunny',
   weatherRain: 20,
@@ -612,32 +781,53 @@ const kPenangItinerary = TripItinerary(
     'Camera / phone',
   ],
   days: [
-    DayPlan(day: 1, date: 'May 10', activities: [
-      Activity(
-        time: '09:00', title: 'George Town Street Art Walk',
-        location: 'George Town, Penang', duration: '2.5h', type: 'culture',
-        image: 'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: 'Famous iron rod caricatures & murals by Ernest Zacharevic.',
-        lat: 5.4141, lng: 100.3294,
-        city: 'George Town, Penang',
-      ),
-      Activity(
-        time: '12:00', title: 'Gurney Drive Hawker Centre',
-        location: 'Gurney Drive, Penang', duration: '1.5h', type: 'food',
-        image: 'https://images.unsplash.com/photo-1750574500723-41b37958116b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: "Penang's most loved Char Koay Teow, Assam Laksa & Cendol.",
-        lat: 5.4367, lng: 100.3135,
-        city: 'George Town, Penang',
-      ),
-      Activity(
-        time: '14:30', title: 'Kek Lok Si Temple',
-        location: 'Air Itam, Penang', duration: '2h', type: 'culture',
-        image: 'https://images.unsplash.com/photo-1678782915569-c10468c7ff7a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        description: "Southeast Asia's largest Buddhist temple on a hilltop.",
-        lat: 5.3964, lng: 100.2730,
-        city: 'George Town, Penang',
-      ),
-    ]),
+    DayPlan(
+      day: 1,
+      date: 'May 10',
+      activities: [
+        Activity(
+          time: '09:00',
+          title: 'George Town Street Art Walk',
+          location: 'George Town, Penang',
+          duration: '2.5h',
+          type: 'culture',
+          image:
+              'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description:
+              'Famous iron rod caricatures & murals by Ernest Zacharevic.',
+          lat: 5.4141,
+          lng: 100.3294,
+          city: 'George Town, Penang',
+        ),
+        Activity(
+          time: '12:00',
+          title: 'Gurney Drive Hawker Centre',
+          location: 'Gurney Drive, Penang',
+          duration: '1.5h',
+          type: 'food',
+          image:
+              'https://images.unsplash.com/photo-1750574500723-41b37958116b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description:
+              "Penang's most loved Char Koay Teow, Assam Laksa & Cendol.",
+          lat: 5.4367,
+          lng: 100.3135,
+          city: 'George Town, Penang',
+        ),
+        Activity(
+          time: '14:30',
+          title: 'Kek Lok Si Temple',
+          location: 'Air Itam, Penang',
+          duration: '2h',
+          type: 'culture',
+          image:
+              'https://images.unsplash.com/photo-1678782915569-c10468c7ff7a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+          description: "Southeast Asia's largest Buddhist temple on a hilltop.",
+          lat: 5.3964,
+          lng: 100.2730,
+          city: 'George Town, Penang',
+        ),
+      ],
+    ),
   ],
 );
 
@@ -649,136 +839,245 @@ TripItinerary getItineraryForState(String stateId, String startDate) {
       return TripItinerary(
         destination: 'Langkawi, Kedah',
         stateId: 'kedah',
-        coverImage: 'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
+        coverImage:
+            'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
         weatherTemp: '31°C',
         weatherCondition: 'Sunny',
         weatherRain: 15,
         documents: _kDefaultDocs,
-        clothingPacking: ['Light summer clothing', 'Beach wear', 'Comfortable sandals', 'Hat & sunglasses'],
-        essentialsPacking: ["Touch 'n Go card", 'Portable charger', 'Sun cream SPF50+', 'Insect repellent'],
+        clothingPacking: [
+          'Light summer clothing',
+          'Beach wear',
+          'Comfortable sandals',
+          'Hat & sunglasses',
+        ],
+        essentialsPacking: [
+          "Touch 'n Go card",
+          'Portable charger',
+          'Sun cream SPF50+',
+          'Insect repellent',
+        ],
         days: [
-          DayPlan(day: 1, date: startDate, activities: [
-            Activity(
-              time: '09:00', title: 'Langkawi Sky Bridge',
-              location: 'Gunung Mat Cincang', duration: '3h', type: 'nature',
-              image: 'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: '125m curved suspension bridge over jungle canopy.',
-            ),
-            Activity(
-              time: '13:00', title: 'Cenang Beach & Seafood',
-              location: 'Pantai Cenang', duration: '2h', type: 'food',
-              image: 'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Fresh seafood by the beach.',
-            ),
-            Activity(
-              time: '16:00', title: 'Kilim Karst Geoforest',
-              location: 'Kilim River', duration: '2h', type: 'nature',
-              image: 'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Mangrove boat tour with eagles & bats.',
-            ),
-          ]),
+          DayPlan(
+            day: 1,
+            date: startDate,
+            activities: [
+              Activity(
+                time: '09:00',
+                title: 'Langkawi Sky Bridge',
+                location: 'Gunung Mat Cincang',
+                duration: '3h',
+                type: 'nature',
+                image:
+                    'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description:
+                    '125m curved suspension bridge over jungle canopy.',
+              ),
+              Activity(
+                time: '13:00',
+                title: 'Cenang Beach & Seafood',
+                location: 'Pantai Cenang',
+                duration: '2h',
+                type: 'food',
+                image:
+                    'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Fresh seafood by the beach.',
+              ),
+              Activity(
+                time: '16:00',
+                title: 'Kilim Karst Geoforest',
+                location: 'Kilim River',
+                duration: '2h',
+                type: 'nature',
+                image:
+                    'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Mangrove boat tour with eagles & bats.',
+              ),
+            ],
+          ),
         ],
       );
     case 'melaka':
       return TripItinerary(
         destination: 'Melaka, Malaysia',
         stateId: 'melaka',
-        coverImage: 'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
+        coverImage:
+            'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
         weatherTemp: '30°C',
         weatherCondition: 'Partly Cloudy',
         weatherRain: 25,
         documents: _kDefaultDocs,
-        clothingPacking: ['Light clothing', 'Comfortable walking shoes', 'Modest attire', 'Umbrella'],
-        essentialsPacking: ["Touch 'n Go card", 'Portable charger', 'Sun cream SPF50+', 'Camera'],
+        clothingPacking: [
+          'Light clothing',
+          'Comfortable walking shoes',
+          'Modest attire',
+          'Umbrella',
+        ],
+        essentialsPacking: [
+          "Touch 'n Go card",
+          'Portable charger',
+          'Sun cream SPF50+',
+          'Camera',
+        ],
         days: [
-          DayPlan(day: 1, date: startDate, activities: [
-            Activity(
-              time: '09:00', title: "A Famosa & St Paul's Hill",
-              location: 'Heritage Zone, Melaka', duration: '2h', type: 'culture',
-              image: 'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: '16th-century Portuguese fortress ruins.',
-            ),
-            Activity(
-              time: '12:00', title: 'Jonker Street Food Tour',
-              location: 'Jonker Walk, Melaka', duration: '2h', type: 'food',
-              image: 'https://images.unsplash.com/photo-1689198920518-39a33be29d2b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Cendol, Nyonya Laksa & Chicken Rice Balls.',
-            ),
-            Activity(
-              time: '15:00', title: 'Baba Nyonya Heritage Museum',
-              location: 'Heeren Street, Melaka', duration: '1.5h', type: 'culture',
-              image: 'https://images.unsplash.com/photo-1651607770337-2b3c011c4322?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Peranakan Chinese culture & antiques.',
-            ),
-          ]),
+          DayPlan(
+            day: 1,
+            date: startDate,
+            activities: [
+              Activity(
+                time: '09:00',
+                title: "A Famosa & St Paul's Hill",
+                location: 'Heritage Zone, Melaka',
+                duration: '2h',
+                type: 'culture',
+                image:
+                    'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: '16th-century Portuguese fortress ruins.',
+              ),
+              Activity(
+                time: '12:00',
+                title: 'Jonker Street Food Tour',
+                location: 'Jonker Walk, Melaka',
+                duration: '2h',
+                type: 'food',
+                image:
+                    'https://images.unsplash.com/photo-1689198920518-39a33be29d2b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Cendol, Nyonya Laksa & Chicken Rice Balls.',
+              ),
+              Activity(
+                time: '15:00',
+                title: 'Baba Nyonya Heritage Museum',
+                location: 'Heeren Street, Melaka',
+                duration: '1.5h',
+                type: 'culture',
+                image:
+                    'https://images.unsplash.com/photo-1651607770337-2b3c011c4322?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Peranakan Chinese culture & antiques.',
+              ),
+            ],
+          ),
         ],
       );
     case 'pahang':
       return TripItinerary(
         destination: 'Cameron Highlands, Pahang',
         stateId: 'pahang',
-        coverImage: 'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
+        coverImage:
+            'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
         weatherTemp: '19°C',
         weatherCondition: 'Cool & Misty',
         weatherRain: 55,
         documents: _kDefaultDocs,
-        clothingPacking: ['Warm jacket', 'Long trousers', 'Walking boots', 'Rain jacket'],
-        essentialsPacking: ["Touch 'n Go card", 'Portable charger', 'Insect repellent', 'Camera'],
+        clothingPacking: [
+          'Warm jacket',
+          'Long trousers',
+          'Walking boots',
+          'Rain jacket',
+        ],
+        essentialsPacking: [
+          "Touch 'n Go card",
+          'Portable charger',
+          'Insect repellent',
+          'Camera',
+        ],
         days: [
-          DayPlan(day: 1, date: startDate, activities: [
-            Activity(
-              time: '09:00', title: 'BOH Tea Plantation Tour',
-              location: 'Sungai Palas, Cameron', duration: '2.5h', type: 'nature',
-              image: 'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Walk through endless green tea terraces.',
-            ),
-            Activity(
-              time: '12:30', title: 'Strawberry Picking Farm',
-              location: 'Tringkap, Cameron', duration: '1.5h', type: 'nature',
-              image: 'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Pick fresh strawberries and try local preserves.',
-            ),
-            Activity(
-              time: '15:00', title: 'Mossy Forest Hike',
-              location: 'Gunung Brinchang', duration: '2h', type: 'nature',
-              image: 'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Cloud forest trek at 2000m altitude.',
-            ),
-          ]),
+          DayPlan(
+            day: 1,
+            date: startDate,
+            activities: [
+              Activity(
+                time: '09:00',
+                title: 'BOH Tea Plantation Tour',
+                location: 'Sungai Palas, Cameron',
+                duration: '2.5h',
+                type: 'nature',
+                image:
+                    'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Walk through endless green tea terraces.',
+              ),
+              Activity(
+                time: '12:30',
+                title: 'Strawberry Picking Farm',
+                location: 'Tringkap, Cameron',
+                duration: '1.5h',
+                type: 'nature',
+                image:
+                    'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Pick fresh strawberries and try local preserves.',
+              ),
+              Activity(
+                time: '15:00',
+                title: 'Mossy Forest Hike',
+                location: 'Gunung Brinchang',
+                duration: '2h',
+                type: 'nature',
+                image:
+                    'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Cloud forest trek at 2000m altitude.',
+              ),
+            ],
+          ),
         ],
       );
     case 'sabah':
       return TripItinerary(
         destination: 'Kota Kinabalu, Sabah',
         stateId: 'sabah',
-        coverImage: 'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
+        coverImage:
+            'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
         weatherTemp: '28°C',
         weatherCondition: 'Sunny',
         weatherRain: 20,
         documents: _kDefaultDocs,
-        clothingPacking: ['Hiking gear', 'Light summer clothing', 'Swimwear', 'Comfortable sandals'],
-        essentialsPacking: ['Passport (East Malaysia requires it)', 'Portable charger', 'Sun cream SPF50+', 'Insect repellent'],
+        clothingPacking: [
+          'Hiking gear',
+          'Light summer clothing',
+          'Swimwear',
+          'Comfortable sandals',
+        ],
+        essentialsPacking: [
+          'Passport (East Malaysia requires it)',
+          'Portable charger',
+          'Sun cream SPF50+',
+          'Insect repellent',
+        ],
         days: [
-          DayPlan(day: 1, date: startDate, activities: [
-            Activity(
-              time: '06:00', title: 'Mount Kinabalu Base Trek',
-              location: 'Kundasang, Sabah', duration: '4h', type: 'nature',
-              image: 'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: "Southeast Asia's highest peak at 4095m.",
-            ),
-            Activity(
-              time: '12:00', title: 'KK Waterfront Seafood',
-              location: 'KK Waterfront', duration: '1.5h', type: 'food',
-              image: 'https://images.unsplash.com/photo-1689198920518-39a33be29d2b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Fresh seafood overlooking the South China Sea.',
-            ),
-            Activity(
-              time: '15:00', title: 'Tunku Abdul Rahman Marine Park',
-              location: 'KK Islands, Sabah', duration: '3h', type: 'nature',
-              image: 'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-              description: 'Snorkelling & diving around 5 pristine islands.',
-            ),
-          ]),
+          DayPlan(
+            day: 1,
+            date: startDate,
+            activities: [
+              Activity(
+                time: '06:00',
+                title: 'Mount Kinabalu Base Trek',
+                location: 'Kundasang, Sabah',
+                duration: '4h',
+                type: 'nature',
+                image:
+                    'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: "Southeast Asia's highest peak at 4095m.",
+              ),
+              Activity(
+                time: '12:00',
+                title: 'KK Waterfront Seafood',
+                location: 'KK Waterfront',
+                duration: '1.5h',
+                type: 'food',
+                image:
+                    'https://images.unsplash.com/photo-1689198920518-39a33be29d2b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Fresh seafood overlooking the South China Sea.',
+              ),
+              Activity(
+                time: '15:00',
+                title: 'Tunku Abdul Rahman Marine Park',
+                location: 'KK Islands, Sabah',
+                duration: '3h',
+                type: 'nature',
+                image:
+                    'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+                description: 'Snorkelling & diving around 5 pristine islands.',
+              ),
+            ],
+          ),
         ],
       );
     default:
@@ -795,7 +1094,8 @@ const kMockTrips = <MockTrip>[
     state: 'Federal Territory',
     dates: 'Apr 15 – Apr 17, 2026',
     daysUntil: 9,
-    image: 'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
+    image:
+        'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
     optimizedRoute: true,
     transport: '🚇 LRT + Grab',
   ),
@@ -805,7 +1105,8 @@ const kMockTrips = <MockTrip>[
     state: 'Pulau Pinang',
     dates: 'May 10 – May 13, 2026',
     daysUntil: 34,
-    image: 'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
+    image:
+        'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=600',
     optimizedRoute: false,
     transport: '🚗 Grab + Bus',
   ),
@@ -815,20 +1116,32 @@ const kMockTrips = <MockTrip>[
 
 const kTrendingDestinations = <TrendingDestination>[
   TrendingDestination(
-    name: 'Langkawi', state: 'Kedah', trending: '+41%',
-    image: 'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=300',
+    name: 'Langkawi',
+    state: 'Kedah',
+    trending: '+41%',
+    image:
+        'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=300',
   ),
   TrendingDestination(
-    name: 'Cameron Highlands', state: 'Pahang', trending: '+29%',
-    image: 'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=300',
+    name: 'Cameron Highlands',
+    state: 'Pahang',
+    trending: '+29%',
+    image:
+        'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=300',
   ),
   TrendingDestination(
-    name: 'Melaka', state: 'Heritage City', trending: '+23%',
-    image: 'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=300',
+    name: 'Melaka',
+    state: 'Heritage City',
+    trending: '+23%',
+    image:
+        'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=300',
   ),
   TrendingDestination(
-    name: 'Kota Kinabalu', state: 'Sabah', trending: '+19%',
-    image: 'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=300',
+    name: 'Kota Kinabalu',
+    state: 'Sabah',
+    trending: '+19%',
+    image:
+        'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=300',
   ),
 ];
 
@@ -844,9 +1157,11 @@ const kCommunityItineraries = <CommunityItinerary>[
     rating: 4.9,
     reviews: 214,
     likes: 1204,
-    image: 'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+    image:
+        'https://images.unsplash.com/photo-1678360764243-573edfdb5bec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
     tags: ['City', 'Food', 'Sightseeing'],
-    description: 'KLCC, Batu Caves, Bukit Bintang & the best Nasi Lemak spots in KL.',
+    description:
+        'KLCC, Batu Caves, Bukit Bintang & the best Nasi Lemak spots in KL.',
     transport: '🚇 LRT + Grab',
   ),
   CommunityItinerary(
@@ -858,9 +1173,11 @@ const kCommunityItineraries = <CommunityItinerary>[
     rating: 5.0,
     reviews: 389,
     likes: 2876,
-    image: 'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+    image:
+        'https://images.unsplash.com/photo-1579962739266-68f945f7d3a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
     tags: ['Heritage', 'Food', 'Culture'],
-    description: 'George Town murals, Kek Lok Si, Penang Hill & the ultimate hawker food crawl.',
+    description:
+        'George Town murals, Kek Lok Si, Penang Hill & the ultimate hawker food crawl.',
     transport: '🚗 Grab + Bus',
   ),
   CommunityItinerary(
@@ -872,9 +1189,11 @@ const kCommunityItineraries = <CommunityItinerary>[
     rating: 4.8,
     reviews: 176,
     likes: 987,
-    image: 'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+    image:
+        'https://images.unsplash.com/photo-1689610162034-aba692353a12?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
     tags: ['Beach', 'Nature', 'Relaxation'],
-    description: 'Sky Bridge, Kilim Mangroves, Cenang beach & duty-free shopping.',
+    description:
+        'Sky Bridge, Kilim Mangroves, Cenang beach & duty-free shopping.',
     transport: '🚙 Rent-a-Car',
   ),
   CommunityItinerary(
@@ -886,9 +1205,11 @@ const kCommunityItineraries = <CommunityItinerary>[
     rating: 4.7,
     reviews: 142,
     likes: 734,
-    image: 'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+    image:
+        'https://images.unsplash.com/photo-1651608100799-6fcf6af041ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
     tags: ['Nature', 'Tea', 'Relaxation'],
-    description: 'BOH Tea Plantation, strawberry farms & misty mossy forest hikes.',
+    description:
+        'BOH Tea Plantation, strawberry farms & misty mossy forest hikes.',
     transport: '🚙 Rent-a-Car',
   ),
   CommunityItinerary(
@@ -900,9 +1221,11 @@ const kCommunityItineraries = <CommunityItinerary>[
     rating: 4.9,
     reviews: 298,
     likes: 1567,
-    image: 'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+    image:
+        'https://images.unsplash.com/photo-1703667863795-5f7ec034e05f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
     tags: ['Heritage', 'Food', 'History'],
-    description: 'A Famosa, Jonker Street night market & authentic Nyonya cuisine.',
+    description:
+        'A Famosa, Jonker Street night market & authentic Nyonya cuisine.',
     transport: '🚗 Grab + Walk',
   ),
   CommunityItinerary(
@@ -914,9 +1237,11 @@ const kCommunityItineraries = <CommunityItinerary>[
     rating: 5.0,
     reviews: 89,
     likes: 643,
-    image: 'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+    image:
+        'https://images.unsplash.com/photo-1697212187378-31138d145e51?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
     tags: ['Adventure', 'Nature', 'Diving'],
-    description: 'Mt Kinabalu base trek, Sipadan diving & Kota Kinabalu waterfront.',
+    description:
+        'Mt Kinabalu base trek, Sipadan diving & Kota Kinabalu waterfront.',
     transport: '🚙 Rent-a-Car + Boat',
   ),
 ];
@@ -925,20 +1250,30 @@ const kCommunityItineraries = <CommunityItinerary>[
 
 Color activityTypeBg(String type) {
   switch (type) {
-    case 'food': return kOrange100;
-    case 'culture': return const Color(0xFFF5F3FF);
-    case 'shopping': return const Color(0xFFFDF2F8);
-    case 'nature': return kGreen100;
-    default: return kBlue100;
+    case 'food':
+      return kOrange100;
+    case 'culture':
+      return const Color(0xFFF5F3FF);
+    case 'shopping':
+      return const Color(0xFFFDF2F8);
+    case 'nature':
+      return kGreen100;
+    default:
+      return kBlue100;
   }
 }
 
 Color activityTypeText(String type) {
   switch (type) {
-    case 'food': return kOrange700;
-    case 'culture': return kPurple700;
-    case 'shopping': return kPink500;
-    case 'nature': return kGreen700;
-    default: return kBlue700;
+    case 'food':
+      return kOrange700;
+    case 'culture':
+      return kPurple700;
+    case 'shopping':
+      return kPink500;
+    case 'nature':
+      return kGreen700;
+    default:
+      return kBlue700;
   }
 }

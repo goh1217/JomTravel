@@ -27,15 +27,15 @@ class AdminSettingsScreen extends StatelessWidget {
     try {
       await auth.resetPassword(email);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Reset email sent to $email')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Reset email sent to $email')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
@@ -72,8 +72,10 @@ class AdminSettingsScreen extends StatelessWidget {
                   children: [
                     const CircleAvatar(
                       backgroundColor: Colors.purple,
-                      child: Icon(Icons.admin_panel_settings,
-                          color: Colors.white),
+                      child: Icon(
+                        Icons.admin_panel_settings,
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -83,13 +85,18 @@ class AdminSettingsScreen extends StatelessWidget {
                           Text(
                             user?.name ?? 'Admin',
                             style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: kSlate800),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: kSlate800,
+                            ),
                           ),
-                          Text(user?.email ?? '',
-                              style: const TextStyle(
-                                  fontSize: 12, color: kSlate500)),
+                          Text(
+                            user?.email ?? '',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: kSlate500,
+                            ),
+                          ),
                         ],
                       ),
                     ),

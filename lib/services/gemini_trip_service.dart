@@ -1,22 +1,25 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../models/app_user.dart';
 import '../models/attraction_candidate.dart';
 
 class GeminiTripService {
-  static const String _apiKey = String.fromEnvironment('GEMINI_API_KEY');
+  static final String _apiKey = dotenv.env['GEMINI_API_KEY'] ?? '';
 
   static GenerativeModel _buildModel(String modelName) => GenerativeModel(
-        model: modelName,
-        apiKey: _apiKey,
-        generationConfig: GenerationConfig(
-          temperature: 0.7,
-          responseMimeType: 'application/json',
-        ),
-      );
+    model: modelName,
+    apiKey: _apiKey,
+    generationConfig: GenerationConfig(
+      temperature: 0.7,
+      responseMimeType: 'application/json',
+    ),
+  );
 
-  static Future<GenerateContentResponse> _generateWithFallback(String prompt) async {
+  static Future<GenerateContentResponse> _generateWithFallback(
+    String prompt,
+  ) async {
     final List<String> models = [
       'gemini-2.5-flash',
       'gemini-1.5-flash',
@@ -29,7 +32,9 @@ class GeminiTripService {
 
     for (final modelName in models) {
       try {
-        debugPrint('[GeminiTripService] Attempting generation with $modelName...');
+        debugPrint(
+          '[GeminiTripService] Attempting generation with $modelName...',
+        );
         final model = _buildModel(modelName);
         final response = await model.generateContent([Content.text(prompt)]);
         return response;
@@ -38,20 +43,29 @@ class GeminiTripService {
         final errStr = e.toString();
         debugPrint('[GeminiTripService] Error with $modelName: $errStr');
         // If API key is missing or invalid, don't keep trying other models
-        if (errStr.contains('API key') || errStr.contains('API_KEY_INVALID') || errStr.contains('INVALID_ARGUMENT')) {
+        if (errStr.contains('API key') ||
+            errStr.contains('API_KEY_INVALID') ||
+            errStr.contains('INVALID_ARGUMENT')) {
           break;
         }
       }
     }
 
     final errStr = lastError.toString();
-    if (errStr.contains('Quota exceeded') || errStr.contains('limit') || errStr.contains('RESOURCE_EXHAUSTED') || errStr.contains('quota')) {
+    if (errStr.contains('Quota exceeded') ||
+        errStr.contains('limit') ||
+        errStr.contains('RESOURCE_EXHAUSTED') ||
+        errStr.contains('quota')) {
       final match = RegExp(r'[Pp]lease retry in ([\d\.]+)s').firstMatch(errStr);
       if (match != null) {
         final seconds = double.tryParse(match.group(1) ?? '')?.ceil() ?? 25;
-        throw Exception('AI service is busy (Quota Exceeded). Please wait $seconds seconds and try again.');
+        throw Exception(
+          'AI service is busy (Quota Exceeded). Please wait $seconds seconds and try again.',
+        );
       }
-      throw Exception('Gemini API quota exceeded. Please check your plan/billing or try again in a minute.');
+      throw Exception(
+        'Gemini API quota exceeded. Please check your plan/billing or try again in a minute.',
+      );
     }
     throw Exception(lastError);
   }
@@ -72,10 +86,13 @@ class GeminiTripService {
     required AppUser? userProfile,
   }) async {
     if (_apiKey.isEmpty) {
-      throw Exception('Gemini API key is missing. Pass --dart-define=GEMINI_API_KEY=...');
+      throw Exception(
+        'Gemini API key is missing. Ensure GEMINI_API_KEY is set in .env',
+      );
     }
 
-    final prompt = '''
+    final prompt =
+        '''
 You are a professional travel planner for Malaysia.
 Generate a curated list of recommended attractions for the trip below.
 Respond ONLY with raw JSON. No markdown, no extra text.
@@ -123,7 +140,9 @@ Expected JSON schema:
       return jsonDecode(text) as Map<String, dynamic>;
     } catch (e) {
       debugPrint('[GeminiTripService] suggestAttractions error: $e');
-      throw Exception('Failed to suggest attractions: ${e.toString().replaceAll('Exception: ', '')}');
+      throw Exception(
+        'Failed to suggest attractions: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 
@@ -143,22 +162,25 @@ Expected JSON schema:
     // New fields
     required String endpoint,
     required String accommodation,
-    required String arrivalTime,  // "HH:mm" or ""
+    required String arrivalTime, // "HH:mm" or ""
     required String departureTime, // "HH:mm" or ""
     required double? totalBudget,
     required List<AttractionCandidate> approvedAttractions,
   }) async {
     if (_apiKey.isEmpty) {
-      throw Exception('Gemini API key is missing. Pass --dart-define=GEMINI_API_KEY=...');
+      throw Exception(
+        'Gemini API key is missing. Ensure GEMINI_API_KEY is set in .env',
+      );
     }
 
     final attractionList = approvedAttractions
-        .map((a) =>
-            '- ${a.name} (${a.location}) | Duration: ${a.duration} | Entry fee: MYR ${a.estimatedCost.toStringAsFixed(0)}/pax | Category: ${a.category}')
+        .map(
+          (a) =>
+              '- ${a.name} (${a.location}) | Duration: ${a.duration} | Entry fee: MYR ${a.estimatedCost.toStringAsFixed(0)}/pax | Category: ${a.category}',
+        )
         .join('\n');
 
-    final endPointFinal =
-        endpoint.isEmpty ? destination : endpoint;
+    final endPointFinal = endpoint.isEmpty ? destination : endpoint;
     final budgetLine = totalBudget != null
         ? 'Total trip budget: MYR ${totalBudget.toStringAsFixed(0)} for ALL expenses (transport + meals + entry fees). Track running spend per day.'
         : 'Budget level: $budget (use as a general guide for cost estimates)';
@@ -175,7 +197,8 @@ Expected JSON schema:
         ? 'Accommodation: not specified — no need to include return-to-hotel steps.'
         : 'Accommodation: $accommodation — each non-last day ends with the traveler returning here. Each day (except Day 1) begins with transit from this address to the first attraction.';
 
-    final prompt = '''
+    final prompt =
+        '''
 You are a professional travel planner. Organize the approved attractions below into an optimized daily itinerary.
 Respond ONLY with raw JSON matching the schema. No markdown, no extra text.
 
@@ -289,7 +312,9 @@ Expected JSON schema:
       return jsonDecode(text) as Map<String, dynamic>;
     } catch (e) {
       debugPrint('[GeminiTripService] generateTrip error: $e');
-      throw Exception('Failed to generate trip plan: ${e.toString().replaceAll('Exception: ', '')}');
+      throw Exception(
+        'Failed to generate trip plan: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 
@@ -301,7 +326,9 @@ Expected JSON schema:
     } else if (text.startsWith('```')) {
       text = text.substring(3);
     }
-    if (text.endsWith('```')) { text = text.substring(0, text.length - 3); }
+    if (text.endsWith('```')) {
+      text = text.substring(0, text.length - 3);
+    }
     return text.trim();
   }
 }

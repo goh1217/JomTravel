@@ -10,6 +10,7 @@ import '../../services/places_service.dart';
 import '../../utils/trip_rebuild.dart';
 import 'itinerary_screen.dart' hide kSlate300;
 import '../../widgets/places_autocomplete_field.dart';
+import '../../widgets/dietary_badge.dart';
 
 /// The middle step of the AI planning flow.
 ///
@@ -67,8 +68,7 @@ class AttractionSelectionScreen extends StatefulWidget {
       _AttractionSelectionScreenState();
 }
 
-class _AttractionSelectionScreenState
-    extends State<AttractionSelectionScreen> {
+class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
   late List<AttractionCandidate> _attractions;
   bool _isGenerating = false;
   String? _budgetError;
@@ -105,7 +105,9 @@ class _AttractionSelectionScreenState
       _selected.fold(0.0, (acc, a) => acc + a.estimatedCost) * widget.travelers;
 
   double get _transportCost =>
-      _selected.length * widget.estimatedTransportCostPerTrip * widget.travelers;
+      _selected.length *
+      widget.estimatedTransportCostPerTrip *
+      widget.travelers;
 
   double get _totalEstimated => _attractionCost + _transportCost;
 
@@ -198,8 +200,10 @@ class _AttractionSelectionScreenState
         final placesSvc = PlacesService();
         final placeInfo = await placesSvc.getPlaceInfo(widget.destination, '');
         if (placeInfo != null && placeInfo.photoNames.isNotEmpty) {
-          coverImageUrl =
-              placesSvc.photoUrl(placeInfo.photoNames.first, maxWidth: 800);
+          coverImageUrl = placesSvc.photoUrl(
+            placeInfo.photoNames.first,
+            maxWidth: 800,
+          );
         }
       } catch (_) {}
 
@@ -273,8 +277,7 @@ class _AttractionSelectionScreenState
   }
 
   void _showSnack(String msg) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   // ── Build ────────────────────────────────────────────────────────────────────
@@ -299,8 +302,10 @@ class _AttractionSelectionScreenState
         onPressed: _isGenerating ? null : _showAddCustomSheet,
         backgroundColor: kBlue600,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('Add Custom',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        label: const Text(
+          'Add Custom',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }
@@ -321,13 +326,17 @@ class _AttractionSelectionScreenState
               GestureDetector(
                 onTap: () => Navigator.pop(context),
                 child: Container(
-                  width: 36, height: 36,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     color: Colors.white.withAlpha(40),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.chevron_left,
-                      color: Colors.white, size: 22),
+                  child: const Icon(
+                    Icons.chevron_left,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -335,20 +344,29 @@ class _AttractionSelectionScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Review Attractions',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold)),
-                    Text(widget.destination,
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 12)),
+                    const Text(
+                      'Review Attractions',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      widget.destination,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
                   ],
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withAlpha(40),
                   borderRadius: BorderRadius.circular(10),
@@ -356,9 +374,10 @@ class _AttractionSelectionScreenState
                 child: Text(
                   '${_selected.length}/${_attractions.length} selected',
                   style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600),
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -368,6 +387,18 @@ class _AttractionSelectionScreenState
             'Tick the attractions you want. Untick to remove. Tap ＋ to add your own.',
             style: TextStyle(color: Colors.white70, fontSize: 11),
           ),
+          if (widget.dietary.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: widget.dietary
+                  .map(
+                    (d) => DietaryBadge(dietary: d, compact: true, onDark: true),
+                  )
+                  .toList(),
+            ),
+          ],
         ],
       ),
     );
@@ -391,7 +422,10 @@ class _AttractionSelectionScreenState
             child: Text(
               _budgetError!,
               style: const TextStyle(
-                  color: kRed700, fontSize: 12, fontWeight: FontWeight.w500),
+                color: kRed700,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -413,7 +447,11 @@ class _AttractionSelectionScreenState
         border: Border.all(color: kSlate100),
         borderRadius: BorderRadius.circular(14),
         boxShadow: const [
-          BoxShadow(color: Color(0x0A000000), blurRadius: 6, offset: Offset(0, 2))
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
         ],
       ),
       child: Column(
@@ -422,17 +460,21 @@ class _AttractionSelectionScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Estimated Cost',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: kSlate700)),
+              const Text(
+                'Estimated Cost',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: kSlate700,
+                ),
+              ),
               Text(
                 'MYR ${_totalEstimated.toStringAsFixed(0)} for ${widget.travelers} pax',
                 style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: _overBudget ? kRed600 : kGreen700),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: _overBudget ? kRed600 : kGreen700,
+                ),
               ),
             ],
           ),
@@ -471,17 +513,27 @@ class _AttractionSelectionScreenState
           const SizedBox(height: 6),
           Row(
             children: [
-              _costChip('🎟️ Attractions',
-                  'MYR ${_attractionCost.toStringAsFixed(0)}', kBlue50, kBlue700),
+              _costChip(
+                '🎟️ Attractions',
+                'MYR ${_attractionCost.toStringAsFixed(0)}',
+                kBlue50,
+                kBlue700,
+              ),
               const SizedBox(width: 8),
-              _costChip('🚗 Transport',
-                  'MYR ${_transportCost.toStringAsFixed(0)}', kGreen50, kGreen700),
+              _costChip(
+                '🚗 Transport',
+                'MYR ${_transportCost.toStringAsFixed(0)}',
+                kGreen50,
+                kGreen700,
+              ),
             ],
           ),
           if (widget.transportNote.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('💡 ${widget.transportNote}',
-                style: const TextStyle(fontSize: 10, color: kSlate400)),
+            Text(
+              '💡 ${widget.transportNote}',
+              style: const TextStyle(fontSize: 10, color: kSlate400),
+            ),
           ],
         ],
       ),
@@ -492,19 +544,22 @@ class _AttractionSelectionScreenState
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(20)),
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label,
-              style: TextStyle(fontSize: 10, color: text)),
+          Text(label, style: TextStyle(fontSize: 10, color: text)),
           const SizedBox(width: 4),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: text)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: text,
+            ),
+          ),
         ],
       ),
     );
@@ -627,7 +682,13 @@ class _AttractionSelectionScreenState
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: kSlate100)),
-        boxShadow: [BoxShadow(color: Color(0x0D000000), blurRadius: 8, offset: Offset(0, -2))],
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x0D000000),
+            blurRadius: 8,
+            offset: Offset(0, -2),
+          ),
+        ],
       ),
       child: SizedBox(
         width: double.infinity,
@@ -638,7 +699,8 @@ class _AttractionSelectionScreenState
             backgroundColor: _overBudget ? kRed500 : kBlue600,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16)),
+              borderRadius: BorderRadius.circular(16),
+            ),
             elevation: 2,
           ),
           child: _isGenerating
@@ -649,12 +711,18 @@ class _AttractionSelectionScreenState
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     ),
                     SizedBox(width: 10),
-                    Text('Generating your plan…',
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text(
+                      'Generating your plan…',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                 )
               : Row(
@@ -667,7 +735,9 @@ class _AttractionSelectionScreenState
                           ? 'Budget Exceeded — Fix First'
                           : 'Generate Plan (${_selected.length} attractions)',
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w600),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -692,23 +762,35 @@ class _AttractionTile extends StatelessWidget {
 
   Color get _categoryColor {
     switch (candidate.category) {
-      case 'food': return kOrange100;
-      case 'culture': return const Color(0xFFF5F3FF);
-      case 'shopping': return const Color(0xFFFDF2F8);
-      case 'nature': return kGreen100;
-      case 'relaxation': return const Color(0xFFEFF6FF);
-      default: return kBlue100;
+      case 'food':
+        return kOrange100;
+      case 'culture':
+        return const Color(0xFFF5F3FF);
+      case 'shopping':
+        return const Color(0xFFFDF2F8);
+      case 'nature':
+        return kGreen100;
+      case 'relaxation':
+        return const Color(0xFFEFF6FF);
+      default:
+        return kBlue100;
     }
   }
 
   Color get _categoryTextColor {
     switch (candidate.category) {
-      case 'food': return kOrange700;
-      case 'culture': return kPurple700;
-      case 'shopping': return kPink500;
-      case 'nature': return kGreen700;
-      case 'relaxation': return kBlue700;
-      default: return kBlue700;
+      case 'food':
+        return kOrange700;
+      case 'culture':
+        return kPurple700;
+      case 'shopping':
+        return kPink500;
+      case 'nature':
+        return kGreen700;
+      case 'relaxation':
+        return kBlue700;
+      default:
+        return kBlue700;
     }
   }
 
@@ -724,8 +806,20 @@ class _AttractionTile extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(14),
         boxShadow: candidate.isSelected
-            ? [BoxShadow(color: kBlue600.withAlpha(25), blurRadius: 8, offset: const Offset(0, 2))]
-            : [const BoxShadow(color: Color(0x0A000000), blurRadius: 4, offset: Offset(0, 1))],
+            ? [
+                BoxShadow(
+                  color: kBlue600.withAlpha(25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : [
+                const BoxShadow(
+                  color: Color(0x0A000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -744,8 +838,9 @@ class _AttractionTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: candidate.isSelected ? kBlue600 : Colors.white,
                   border: Border.all(
-                      color: candidate.isSelected ? kBlue600 : kSlate300,
-                      width: 2),
+                    color: candidate.isSelected ? kBlue600 : kSlate300,
+                    width: 2,
+                  ),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: candidate.isSelected
@@ -766,7 +861,9 @@ class _AttractionTile extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: candidate.isSelected ? kSlate800 : kSlate400,
+                              color: candidate.isSelected
+                                  ? kSlate800
+                                  : kSlate400,
                             ),
                           ),
                         ),
@@ -774,16 +871,21 @@ class _AttractionTile extends StatelessWidget {
                           Container(
                             margin: const EdgeInsets.only(left: 4),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFDF2F8),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text('Custom',
-                                style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                    color: kPink500)),
+                            child: const Text(
+                              'Custom',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: kPink500,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -791,15 +893,20 @@ class _AttractionTile extends StatelessWidget {
                       const SizedBox(height: 3),
                       Row(
                         children: [
-                          const Icon(Icons.location_on,
-                              size: 10, color: kSlate400),
+                          const Icon(
+                            Icons.location_on,
+                            size: 10,
+                            color: kSlate400,
+                          ),
                           const SizedBox(width: 3),
                           Expanded(
                             child: Text(
                               candidate.location,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  fontSize: 10, color: kSlate500),
+                                fontSize: 10,
+                                color: kSlate500,
+                              ),
                             ),
                           ),
                         ],
@@ -811,18 +918,19 @@ class _AttractionTile extends StatelessWidget {
                         candidate.description,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 10, color: kSlate400),
+                        style: const TextStyle(fontSize: 10, color: kSlate400),
                       ),
                     ],
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        _pill(candidate.category, _categoryColor,
-                            _categoryTextColor),
+                        _pill(
+                          candidate.category,
+                          _categoryColor,
+                          _categoryTextColor,
+                        ),
                         const SizedBox(width: 6),
-                        _pill('⏱ ${candidate.duration}', kSlate100,
-                            kSlate600),
+                        _pill('⏱ ${candidate.duration}', kSlate100, kSlate600),
                         const SizedBox(width: 6),
                         _pill(
                           candidate.estimatedCost == 0
@@ -845,7 +953,9 @@ class _AttractionTile extends StatelessWidget {
                     width: 28,
                     height: 28,
                     decoration: const BoxDecoration(
-                        color: kRed50, shape: BoxShape.circle),
+                      color: kRed50,
+                      shape: BoxShape.circle,
+                    ),
                     child: const Icon(Icons.close, size: 14, color: kRed500),
                   ),
                 ),
@@ -860,12 +970,13 @@ class _AttractionTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-          color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(label,
-          style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              color: text)),
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: text),
+      ),
     );
   }
 }
@@ -890,10 +1001,22 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
   String? _locationError;
 
   static const _durations = [
-    '30min', '1h', '1.5h', '2h', '2.5h', '3h', 'Half Day', 'Full Day'
+    '30min',
+    '1h',
+    '1.5h',
+    '2h',
+    '2.5h',
+    '3h',
+    'Half Day',
+    'Full Day',
   ];
   static const _categories = [
-    'sightseeing', 'food', 'culture', 'nature', 'shopping', 'relaxation'
+    'sightseeing',
+    'food',
+    'culture',
+    'nature',
+    'shopping',
+    'relaxation',
   ];
 
   void _submit() {
@@ -941,11 +1064,14 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
             Row(
               children: [
                 const Expanded(
-                  child: Text('Add Custom Attraction',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: kSlate800)),
+                  child: Text(
+                    'Add Custom Attraction',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: kSlate800,
+                    ),
+                  ),
                 ),
                 GestureDetector(
                   onTap: () => Navigator.pop(context),
@@ -966,17 +1092,21 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
                 filled: true,
                 fillColor: kSlate50,
                 contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 12),
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: kSlate200)),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: kSlate200),
+                ),
                 enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: kSlate200)),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: kSlate200),
+                ),
                 focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide:
-                        const BorderSide(color: kBlue600, width: 2)),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: kBlue600, width: 2),
+                ),
               ),
               style: const TextStyle(fontSize: 13, color: kSlate800),
             ),
@@ -1011,10 +1141,12 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
                       TextField(
                         controller: _costCtrl,
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
+                          decimal: true,
+                        ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d+\.?\d{0,2}'))
+                            RegExp(r'^\d+\.?\d{0,2}'),
+                          ),
                         ],
                         decoration: InputDecoration(
                           hintText: '0',
@@ -1022,22 +1154,26 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
                           filled: true,
                           fillColor: kSlate50,
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: kSlate200)),
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: kSlate200),
+                          ),
                           enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: kSlate200)),
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: kSlate200),
+                          ),
                           focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: kBlue600, width: 2)),
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: kBlue600,
+                              width: 2,
+                            ),
+                          ),
                         ),
-                        style:
-                            const TextStyle(fontSize: 13, color: kSlate800),
+                        style: const TextStyle(fontSize: 13, color: kSlate800),
                       ),
                     ],
                   ),
@@ -1053,29 +1189,37 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
                         initialValue: _duration,
                         onChanged: (v) => setState(() => _duration = v!),
                         items: _durations
-                            .map((d) => DropdownMenuItem<String>(
-                                value: d, child: Text(d)))
+                            .map(
+                              (d) => DropdownMenuItem<String>(
+                                value: d,
+                                child: Text(d),
+                              ),
+                            )
                             .toList(),
                         decoration: InputDecoration(
                           filled: true,
                           fillColor: kSlate50,
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: kSlate200)),
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: kSlate200),
+                          ),
                           enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide:
-                                  const BorderSide(color: kSlate200)),
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: kSlate200),
+                          ),
                           focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(
-                                  color: kBlue600, width: 2)),
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: kBlue600,
+                              width: 2,
+                            ),
+                          ),
                         ),
-                        style:
-                            const TextStyle(fontSize: 13, color: kSlate800),
+                        style: const TextStyle(fontSize: 13, color: kSlate800),
                       ),
                     ],
                   ),
@@ -1095,18 +1239,22 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 7),
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: sel ? kBlue600 : kSlate50,
-                      border: Border.all(
-                          color: sel ? kBlue600 : kSlate200),
+                      border: Border.all(color: sel ? kBlue600 : kSlate200),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(cat,
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: sel ? Colors.white : kSlate600)),
+                    child: Text(
+                      cat,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: sel ? Colors.white : kSlate600,
+                      ),
+                    ),
                   ),
                 );
               }).toList(),
@@ -1121,11 +1269,13 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
                   backgroundColor: kBlue600,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
-                child: const Text('Add to List',
-                    style: TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600)),
+                child: const Text(
+                  'Add to List',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           ],
@@ -1135,13 +1285,14 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
   }
 
   Widget _label(String text) => Text(
-        text.toUpperCase(),
-        style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: kSlate500,
-            letterSpacing: 0.8),
-      );
+    text.toUpperCase(),
+    style: const TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+      color: kSlate500,
+      letterSpacing: 0.8,
+    ),
+  );
 
   @override
   void dispose() {
@@ -1150,5 +1301,3 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
     super.dispose();
   }
 }
-
-
