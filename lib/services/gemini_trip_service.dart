@@ -6,7 +6,7 @@ import '../models/app_user.dart';
 import '../models/attraction_candidate.dart';
 
 class GeminiTripService {
-  static final String _apiKey = dotenv.env['GEMINI_API_KEY'] ?? '';
+  static String get _apiKey => dotenv.env['GEMINI_API_KEY'] ?? '';
 
   static GenerativeModel _buildModel(String modelName) => GenerativeModel(
     model: modelName,
@@ -22,11 +22,9 @@ class GeminiTripService {
   ) async {
     final List<String> models = [
       'gemini-2.5-flash',
-      'gemini-1.5-flash',
       'gemini-2.0-flash',
-      'gemini-3.5-flash',
-      'gemini-flash-latest',
       'gemini-2.0-flash-lite',
+      'gemini-1.5-flash',
     ];
     dynamic lastError;
 

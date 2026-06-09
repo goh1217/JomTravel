@@ -704,10 +704,30 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           spacing: 8,
           runSpacing: 8,
           children: _dietOptions.map((d) {
+            final isNoRestrictions = d == 'No Restrictions';
+            final noRestrictionsSelected = _dietary.contains('No Restrictions');
             final sel = _dietary.contains(d);
+            // Disable other chips when No Restrictions is active
+            final disabled = !isNoRestrictions && noRestrictionsSelected;
             return GestureDetector(
-              onTap: () =>
-                  setState(() => sel ? _dietary.remove(d) : _dietary.add(d)),
+              onTap: disabled
+                  ? null
+                  : () => setState(() {
+                        if (isNoRestrictions) {
+                          if (sel) {
+                            // Tapping again deselects No Restrictions
+                            _dietary.remove('No Restrictions');
+                          } else {
+                            // Selecting No Restrictions clears all others
+                            _dietary.clear();
+                            _dietary.add('No Restrictions');
+                          }
+                        } else {
+                          // Selecting any other option deselects No Restrictions
+                          _dietary.remove('No Restrictions');
+                          sel ? _dietary.remove(d) : _dietary.add(d);
+                        }
+                      }),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 padding: const EdgeInsets.symmetric(
@@ -715,8 +735,18 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: sel ? kGreen50 : Colors.white,
-                  border: Border.all(color: sel ? kGreen500 : kSlate200),
+                  color: disabled
+                      ? kSlate100
+                      : sel
+                          ? kGreen50
+                          : Colors.white,
+                  border: Border.all(
+                    color: disabled
+                        ? kSlate200
+                        : sel
+                            ? kGreen500
+                            : kSlate200,
+                  ),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -724,7 +754,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: sel ? kGreen700 : kSlate500,
+                    color: disabled
+                        ? kSlate300
+                        : sel
+                            ? kGreen700
+                            : kSlate500,
                   ),
                 ),
               ),

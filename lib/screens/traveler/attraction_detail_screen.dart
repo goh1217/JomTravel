@@ -358,19 +358,6 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                           ),
                           const SizedBox(height: 20),
 
-                          if (_a.dietary.isNotEmpty) ...[
-                            _sectionTitle('Dietary Compatibility'),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: _a.dietary
-                                  .map(
-                                    (d) => _chip('🍽 $d', kGreen50, kGreen700),
-                                  )
-                                  .toList(),
-                            ),
-                            const SizedBox(height: 24),
-                          ],
 
                           if (_placeDetails?.reviews != null &&
                               _placeDetails!.reviews.isNotEmpty) ...[
