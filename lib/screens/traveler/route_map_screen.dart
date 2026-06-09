@@ -280,10 +280,6 @@ class _RouteMapViewState extends State<_RouteMapView> {
             ),
             alpha: 0.9,
             zIndex: -0.5,
-            infoWindow: InfoWindow(
-              title: a.title,
-              snippet: a.location.isNotEmpty ? a.location : 'Masjid / Surau',
-            ),
             onTap: () {
               _markerTapped = true;
               context.read<MapProvider>().selectPlace(a);
@@ -553,41 +549,7 @@ class _RouteMapViewState extends State<_RouteMapView> {
             ),
           ),
 
-          // ── Prayer stops count badge ──
-          if (provider.showPrayerStops && provider.prayerStops.isNotEmpty)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 108, right: 8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: kGreen600,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x33000000),
-                          blurRadius: 4,
-                          offset: Offset(0, 1),
-                        ),
-                      ],
-                    ),
-                    child: Text(
-                      '\${provider.prayerStops.length} prayer stop\${provider.prayerStops.length != 1 ? "s" : ""}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+
         ],
       ),
     );

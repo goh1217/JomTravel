@@ -172,6 +172,9 @@ class MapProvider extends ChangeNotifier {
           activities,
         );
         _prayerStops = results;
+        debugPrint(
+          '[MapProvider] Prayer stops loaded: ${results.length} masjid/surau found along route',
+        );
       } finally {
         _isLoadingPrayerStops = false;
         notifyListeners();
