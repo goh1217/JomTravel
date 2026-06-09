@@ -7,6 +7,8 @@ import '../../models/attraction_candidate.dart';
 import '../../models/app_user.dart';
 import '../../services/gemini_trip_service.dart';
 import '../../services/places_service.dart';
+import '../../services/holiday_service.dart';
+import '../../services/holiday_filter_rules.dart';
 import '../../utils/trip_rebuild.dart';
 import 'itinerary_screen.dart' hide kSlate300;
 import '../../widgets/places_autocomplete_field.dart';
@@ -73,6 +75,11 @@ class _AttractionSelectionScreenState
   bool _isGenerating = false;
   String? _budgetError;
 
+  // ── Holiday awareness (Tasks 1–5) ──────────────────────────────────────────
+  HolidayCheckResult? _holidayResult;
+  HolidayFilterResult? _holidayFilter;
+  bool _holidayLoading = true;
+
   @override
   void initState() {
     super.initState();
@@ -89,6 +96,48 @@ class _AttractionSelectionScreenState
               isSelected: true,
             ))
         .toList();
+
+    // Task 1 & 2: Fetch holidays and apply filter rules
+    _checkHolidays();
+  }
+
+  Future<void> _checkHolidays() async {
+    try {
+      DateTime start = DateTime.now();
+      DateTime end = DateTime.now();
+      try {
+        start = DateTime.parse(widget.startDate);
+        end = DateTime.parse(widget.endDate);
+      } catch (_) {}
+
+      final result = await HolidayService.checkTripDates(
+        destination: widget.destination,
+        startDate: start,
+        endDate: end,
+      );
+
+      // Task 3: Apply filter rules
+      final filter = HolidayFilterRules.applyRules(result.matchedHolidays);
+
+      if (mounted) {
+        setState(() {
+          _holidayResult = result;
+          _holidayFilter = filter;
+          _holidayLoading = false;
+
+          // Task 4: Re-sort attractions based on holiday filter
+          if (filter.hasFilter) {
+            _attractions = HolidayFilterRules.applyToAttractions(
+              attractions: _attractions,
+              categoryOf: (a) => a.category,
+              filter: filter,
+            );
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _holidayLoading = false);
+    }
   }
 
   // ── Derived values ──────────────────────────────────────────────────────────
@@ -283,6 +332,8 @@ class _AttractionSelectionScreenState
           children: [
             _buildHeader(),
             if (_budgetError != null) _buildBudgetAlert(),
+            if (!_holidayLoading && (_holidayFilter?.bannerMessage.isNotEmpty ?? false))
+              _buildHolidayBanner(),
             _buildBudgetBar(),
             Expanded(child: _buildAttractionList()),
             _buildFooter(),
@@ -362,6 +413,89 @@ class _AttractionSelectionScreenState
             'Tick the attractions you want. Untick to remove. Tap ＋ to add your own.',
             style: TextStyle(color: Colors.white70, fontSize: 11),
           ),
+        ],
+      ),
+    );
+  }
+
+  // ── Task 5: Holiday context banner ─────────────────────────────────────────
+
+  Widget _buildHolidayBanner() {
+    final msg = _holidayFilter?.bannerMessage ?? '';
+    final hasAvoid = _holidayFilter?.avoidCategories.isNotEmpty ?? false;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        border: Border.all(color: const Color(0xFFFED7AA), width: 1.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('🗓️', style: TextStyle(fontSize: 16)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  msg,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF92400E),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (hasAvoid) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: [
+                const Text('⬇️ Moved down:',
+                    style: TextStyle(fontSize: 10, color: Color(0xFFB45309))),
+                ..._holidayFilter!.avoidCategories.map(
+                  (c) => Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEE2E2),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(c,
+                        style: const TextStyle(
+                            fontSize: 10, color: Color(0xFF991B1B))),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (_holidayFilter!.prioritiseCategories.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              children: [
+                const Text('⬆️ Prioritised:',
+                    style: TextStyle(fontSize: 10, color: Color(0xFF065F46))),
+                ..._holidayFilter!.prioritiseCategories.map(
+                  (c) => Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD1FAE5),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(c,
+                        style: const TextStyle(
+                            fontSize: 10, color: Color(0xFF065F46))),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -1045,5 +1179,3 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
     super.dispose();
   }
 }
-
-
