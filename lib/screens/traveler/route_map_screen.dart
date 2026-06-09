@@ -51,6 +51,8 @@ class _RouteMapViewState extends State<_RouteMapView> {
   final Map<String, BitmapDescriptor> _markerIcons = {};
   bool _iconsReady = false;
 
+  BitmapDescriptor? _mosqueIcon;
+
   /// Guard flag: set true when a marker is tapped so the map's onTap
   /// (which also fires) does not trigger a nearby search.
   bool _markerTapped = false;
@@ -64,6 +66,7 @@ class _RouteMapViewState extends State<_RouteMapView> {
       final days = widget.itinerary.days;
       final acts = days[provider.selectedDayIndex.clamp(0, days.length - 1)].activities;
       provider.loadPolyline(acts);
+      provider.loadMosquesAlongRoute(acts);
     });
   }
 
@@ -108,7 +111,59 @@ class _RouteMapViewState extends State<_RouteMapView> {
         _markerIcons[key] = await _numberedMarker(i + 1, kBlue600);
       }
     }
+    _mosqueIcon = await _mosqueMarker();
     if (mounted) setState(() => _iconsReady = true);
+  }
+
+  /// Green crescent marker for surau / masjid.
+  static Future<BitmapDescriptor> _mosqueMarker() async {
+    const size = 44.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    // Shadow
+    canvas.drawCircle(
+      const Offset(size / 2, size / 2 + 2),
+      size / 2 - 2,
+      Paint()..color = Colors.black26,
+    );
+    // Green fill
+    canvas.drawCircle(
+      const Offset(size / 2, size / 2),
+      size / 2 - 2,
+      Paint()..color = const Color(0xFF1B5E20),
+    );
+    // White border
+    canvas.drawCircle(
+      const Offset(size / 2, size / 2),
+      size / 2 - 4,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+
+    // Crescent symbol ☽
+    final paraBuilder = ui.ParagraphBuilder(
+      ui.ParagraphStyle(
+        textAlign: TextAlign.center,
+        fontSize: 20,
+      ),
+    )
+      ..pushStyle(ui.TextStyle(color: Colors.white))
+      ..addText('☽');
+    final para = paraBuilder.build()
+      ..layout(const ui.ParagraphConstraints(width: size));
+    canvas.drawParagraph(
+      para,
+      Offset(0, (size - para.height) / 2 - 1),
+    );
+
+    final image = await recorder
+        .endRecording()
+        .toImage(size.toInt(), size.toInt());
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
   }
 
   static Future<BitmapDescriptor> _numberedMarker(
@@ -236,6 +291,28 @@ class _RouteMapViewState extends State<_RouteMapView> {
       }
     }
 
+    // Build mosque / surau markers
+    if (provider.showMosques && _mosqueIcon != null) {
+      final mosques = provider.mosquePlaces;
+      for (int i = 0; i < mosques.length; i++) {
+        final m = mosques[i];
+        if (m.lat == null || m.lng == null) continue;
+        markers.add(
+          Marker(
+            markerId: MarkerId('mosque-$i'),
+            position: LatLng(m.lat!, m.lng!),
+            icon: _mosqueIcon!,
+            zIndex: 0.5,
+            onTap: () {
+              _markerTapped = true;
+              context.read<MapProvider>().selectPlace(m);
+              _showPlaceSheet(context, provider, m);
+            },
+          ),
+        );
+      }
+    }
+
     // Build markers for nearby places
     final nearbyPlaces = provider.nearbyPlaces;
     for (int i = 0; i < nearbyPlaces.length; i++) {
@@ -353,8 +430,10 @@ class _RouteMapViewState extends State<_RouteMapView> {
                     selectedIndex: dayIndex,
                     onDaySelected: (i) {
                       final acts = days[i.clamp(0, days.length - 1)].activities;
-                      context.read<MapProvider>().selectDay(i);
-                      context.read<MapProvider>().loadPolyline(acts);
+                      final prov = context.read<MapProvider>();
+                      prov.selectDay(i);
+                      prov.loadPolyline(acts);
+                      prov.loadMosquesAlongRoute(acts);
                       Future.delayed(
                         const Duration(milliseconds: 100),
                         () => _fitBounds(acts),
@@ -398,6 +477,65 @@ class _RouteMapViewState extends State<_RouteMapView> {
               ),
             ),
           ),
+          // ── Surau / Masjid toggle button ──
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 56, right: 12),
+                child: _MosqueToggleButton(
+                  active: provider.showMosques,
+                  loading: provider.isLoadingMosques,
+                  count: provider.mosquePlaces.length,
+                  onTap: () => context.read<MapProvider>().toggleMosques(),
+                ),
+              ),
+            ),
+          ),
+
+          // ── Mosque legend (shown when active) ──
+          if (provider.showMosques && provider.mosquePlaces.isNotEmpty)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 58),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1B5E20),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x33000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('☽',
+                            style: TextStyle(
+                                fontSize: 14, color: Colors.white)),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${provider.mosquePlaces.length} surau / masjid nearby',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
           // ── Searching nearby indicator ──
           if (provider.isSearchingNearby)
             SafeArea(
@@ -457,6 +595,78 @@ class _RouteMapViewState extends State<_RouteMapView> {
         ),
       ),
     ).whenComplete(() => context.read<MapProvider>().clearSelection());
+  }
+}
+
+// ── Mosque toggle button ───────────────────────────────────────────────────
+
+class _MosqueToggleButton extends StatelessWidget {
+  final bool active;
+  final bool loading;
+  final int count;
+  final VoidCallback onTap;
+
+  const _MosqueToggleButton({
+    required this.active,
+    required this.loading,
+    required this.count,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: loading ? null : onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFF1B5E20) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: active
+                  ? const Color(0xFF1B5E20).withAlpha(80)
+                  : const Color(0x22000000),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (loading)
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: active ? Colors.white : const Color(0xFF1B5E20),
+                ),
+              )
+            else
+              Text(
+                '☽',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: active ? Colors.white : const Color(0xFF1B5E20),
+                ),
+              ),
+            const SizedBox(width: 6),
+            Text(
+              active && count > 0 ? 'Masjid ($count)' : 'Masjid',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: active ? Colors.white : kSlate700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

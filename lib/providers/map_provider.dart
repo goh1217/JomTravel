@@ -38,7 +38,8 @@ class MapProvider extends ChangeNotifier {
     _placeDetails = null;
     _error = null;
     _isLoadingDetails = false;
-    _nearbyPlaces.clear(); // Clear nearby places when switching days
+    _nearbyPlaces.clear();
+    _mosquePlaces.clear();
     _dayPolyline = null;
     notifyListeners();
   }
@@ -103,7 +104,7 @@ class MapProvider extends ChangeNotifier {
   }
 
   // ── Nearby Search ────────────────────────────────────────────────────────
-  
+
   List<Activity> _nearbyPlaces = [];
   bool _isSearchingNearby = false;
 
@@ -128,6 +129,53 @@ class MapProvider extends ChangeNotifier {
 
   void clearNearbyPlaces() {
     _nearbyPlaces.clear();
+    notifyListeners();
+  }
+
+  // ── Mosque / Surau along route ────────────────────────────────────────────
+
+  List<Activity> _mosquePlaces = [];
+  bool _showMosques = false;
+  bool _isLoadingMosques = false;
+
+  List<Activity> get mosquePlaces => _mosquePlaces;
+  bool get showMosques => _showMosques;
+  bool get isLoadingMosques => _isLoadingMosques;
+
+  void toggleMosques() {
+    _showMosques = !_showMosques;
+    notifyListeners();
+  }
+
+  /// Searches for mosques/surau within 1.5 km of each activity stop along
+  /// the route, deduplicating results by placeId.
+  Future<void> loadMosquesAlongRoute(List<Activity> activities) async {
+    final stops =
+        activities.where((a) => a.lat != null && a.lng != null).toList();
+    if (stops.isEmpty) return;
+
+    _isLoadingMosques = true;
+    _mosquePlaces = [];
+    notifyListeners();
+
+    final seen = <String>{};
+    final results = <Activity>[];
+
+    for (final stop in stops) {
+      final nearby = await _placesService.searchMosquesNearby(
+        stop.lat!,
+        stop.lng!,
+      );
+      for (final m in nearby) {
+        final key = m.placeId ?? '${m.lat?.toStringAsFixed(5)},${m.lng?.toStringAsFixed(5)}';
+        if (seen.add(key)) {
+          results.add(m);
+        }
+      }
+    }
+
+    _mosquePlaces = results;
+    _isLoadingMosques = false;
     notifyListeners();
   }
 }

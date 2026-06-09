@@ -18,7 +18,19 @@ const _mist = Color(0xFFEFE7D9);
 const _muted = Color(0xFF6B7B7A);
 
 class TravelerRegisterScreen extends StatefulWidget {
-  const TravelerRegisterScreen({super.key});
+  /// When provided, the screen enters "Google mode":
+  /// name & email are pre-filled from Google, password fields are hidden,
+  /// and submission calls [AuthService.completeGoogleRegistration].
+  final String? googleUid;
+  final String? googleName;
+  final String? googleEmail;
+
+  const TravelerRegisterScreen({
+    super.key,
+    this.googleUid,
+    this.googleName,
+    this.googleEmail,
+  });
 
   @override
   State<TravelerRegisterScreen> createState() => _TravelerRegisterScreenState();
@@ -56,6 +68,8 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen>
     'Dutch', 'Other',
   ];
 
+  bool get _isGoogleMode => widget.googleUid != null;
+
   @override
   void initState() {
     super.initState();
@@ -66,16 +80,18 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen>
     for (final fn in [_nameFocus, _emailFocus, _passwordFocus, _confirmFocus]) {
       fn.addListener(() => setState(() {}));
     }
+    // Pre-fill from Google
+    if (_isGoogleMode) {
+      _nameController.text = widget.googleName ?? '';
+      _emailController.text = widget.googleEmail ?? '';
+    }
   }
 
   bool _isValidEmail(String email) =>
       RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email);
 
   Future<void> _handleRegister() async {
-    if (_nameController.text.isEmpty ||
-        _emailController.text.isEmpty ||
-        _passwordController.text.isEmpty ||
-        _confirmPasswordController.text.isEmpty) {
+    if (_nameController.text.isEmpty || _emailController.text.isEmpty) {
       _showSnackBar('All fields are required');
       return;
     }
@@ -83,25 +99,46 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen>
       _showSnackBar('Please enter a valid email');
       return;
     }
-    if (_passwordController.text.length < 6) {
-      _showSnackBar('Password must be at least 6 characters');
-      return;
-    }
-    if (_passwordController.text != _confirmPasswordController.text) {
-      _showSnackBar('Passwords do not match');
-      return;
+
+    // Password validation only for email/password registration
+    if (!_isGoogleMode) {
+      if (_passwordController.text.isEmpty || _confirmPasswordController.text.isEmpty) {
+        _showSnackBar('All fields are required');
+        return;
+      }
+      if (_passwordController.text.length < 6) {
+        _showSnackBar('Password must be at least 6 characters');
+        return;
+      }
+      if (_passwordController.text != _confirmPasswordController.text) {
+        _showSnackBar('Passwords do not match');
+        return;
+      }
     }
 
     setState(() => _isLoading = true);
     try {
       final authService = Provider.of<AuthService>(context, listen: false);
-      await authService.registerTraveler(
-        name: _nameController.text,
-        email: _emailController.text,
-        password: _passwordController.text,
-        nationality: _selectedNationality,
-        dietaryPreference: _selectedDiet,
-      );
+
+      if (_isGoogleMode) {
+        // Google sign-in: Firebase Auth user already exists, just create Firestore profile
+        await authService.completeGoogleRegistration(
+          uid: widget.googleUid!,
+          name: _nameController.text,
+          email: _emailController.text,
+          nationality: _selectedNationality,
+          dietaryPreference: _selectedDiet,
+        );
+      } else {
+        await authService.registerTraveler(
+          name: _nameController.text,
+          email: _emailController.text,
+          password: _passwordController.text,
+          nationality: _selectedNationality,
+          dietaryPreference: _selectedDiet,
+        );
+      }
+
       if (mounted) {
         _showSnackBar('Welcome to JomTravel!');
         await Future.delayed(const Duration(milliseconds: 300));
@@ -299,10 +336,48 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen>
             ),
             const SizedBox(height: 5),
             Text(
-              'Fill in your details to start planning.',
+              _isGoogleMode
+                  ? 'Almost there — just pick your preferences.'
+                  : 'Fill in your details to start planning.',
               style: TextStyle(color: _muted, fontSize: 12.5, height: 1.4),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+
+            // Google mode banner
+            if (_isGoogleMode) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F5E9),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFA5D6A7)),
+                ),
+                child: Row(
+                  children: [
+                    RichText(
+                      text: const TextSpan(
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        children: [
+                          TextSpan(text: 'G', style: TextStyle(color: Color(0xFF4285F4))),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Info imported from your Google account',
+                        style: TextStyle(
+                          color: _ink.withAlpha(180),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             _RegField(
               label: 'FULL NAME',
@@ -310,6 +385,7 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen>
               icon: Icons.person_outline_rounded,
               controller: _nameController,
               focusNode: _nameFocus,
+              readOnly: _isGoogleMode,
             ),
             const SizedBox(height: 16),
             _RegField(
@@ -319,40 +395,47 @@ class _TravelerRegisterScreenState extends State<TravelerRegisterScreen>
               controller: _emailController,
               focusNode: _emailFocus,
               keyboardType: TextInputType.emailAddress,
+              readOnly: _isGoogleMode,
             ),
             const SizedBox(height: 16),
-            _RegField(
-              label: 'PASSWORD',
-              hint: '••••••••',
-              icon: Icons.lock_outline_rounded,
-              controller: _passwordController,
-              focusNode: _passwordFocus,
-              obscure: _obscurePassword,
-              trailing: GestureDetector(
-                onTap: () => setState(() => _obscurePassword = !_obscurePassword),
-                child: Icon(
-                  _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                  size: 17, color: _muted,
+
+            // Password fields — hidden in Google mode
+            if (!_isGoogleMode) ...[
+              _RegField(
+                label: 'PASSWORD',
+                hint: '••••••••',
+                icon: Icons.lock_outline_rounded,
+                controller: _passwordController,
+                focusNode: _passwordFocus,
+                obscure: _obscurePassword,
+                trailing: GestureDetector(
+                  onTap: () => setState(() => _obscurePassword = !_obscurePassword),
+                  child: Icon(
+                    _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    size: 17, color: _muted,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            _RegField(
-              label: 'CONFIRM PASSWORD',
-              hint: '••••••••',
-              icon: Icons.lock_outline_rounded,
-              controller: _confirmPasswordController,
-              focusNode: _confirmFocus,
-              obscure: _obscureConfirm,
-              trailing: GestureDetector(
-                onTap: () => setState(() => _obscureConfirm = !_obscureConfirm),
-                child: Icon(
-                  _obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                  size: 17, color: _muted,
+              const SizedBox(height: 16),
+              _RegField(
+                label: 'CONFIRM PASSWORD',
+                hint: '••••••••',
+                icon: Icons.lock_outline_rounded,
+                controller: _confirmPasswordController,
+                focusNode: _confirmFocus,
+                obscure: _obscureConfirm,
+                trailing: GestureDetector(
+                  onTap: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                  child: Icon(
+                    _obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    size: 17, color: _muted,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
+              const SizedBox(height: 16),
+            ],
+
+            const SizedBox(height: 2),
 
             // Nationality dropdown
             _DropdownField<String>(
@@ -478,6 +561,7 @@ class _RegField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool obscure;
+  final bool readOnly;
   final TextInputType? keyboardType;
   final Widget? trailing;
 
@@ -488,6 +572,7 @@ class _RegField extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     this.obscure = false,
+    this.readOnly = false,
     this.keyboardType,
     this.trailing,
   });
@@ -522,9 +607,14 @@ class _RegField extends StatelessWidget {
                 controller: controller,
                 focusNode: focusNode,
                 obscureText: obscure,
+                readOnly: readOnly,
                 keyboardType: keyboardType,
                 cursorColor: _coral,
-                style: const TextStyle(fontSize: 15, color: _ink, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  fontSize: 15,
+                  color: readOnly ? _muted : _ink,
+                  fontWeight: FontWeight.w500,
+                ),
                 decoration: InputDecoration(
                   hintText: hint,
                   hintStyle: TextStyle(color: _muted.withAlpha(140), fontWeight: FontWeight.w400),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
+import '../../models/app_user.dart';
 import '../../services/auth_error_messages.dart';
 import '../../services/auth_service.dart';
 import '../traveler/traveler_shell.dart';
@@ -118,10 +119,28 @@ class _LoginScreenState extends State<LoginScreen>
     setState(() => _isLoading = true);
     try {
       final authService = Provider.of<AuthService>(context, listen: false);
-      final appUser = await authService.signInWithGoogle();
-      if (appUser == null) return; // cancelled by user
+      final result = await authService.signInWithGoogleInitial();
+      if (result == null) return; // cancelled by user
 
       if (!mounted) return;
+
+      // New user — go to register screen with Google data pre-filled
+      if (result['isNewUser'] == true) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => TravelerRegisterScreen(
+              googleUid: result['uid'] as String,
+              googleName: result['name'] as String,
+              googleEmail: result['email'] as String,
+            ),
+          ),
+        );
+        return;
+      }
+
+      final appUser = result['appUser'] as AppUser?;
+      if (appUser == null) return;
 
       if (appUser.isSuspended) {
         await authService.logout();

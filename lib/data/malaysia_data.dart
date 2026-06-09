@@ -949,6 +949,7 @@ Color activityTypeBg(String type) {
     case 'culture': return const Color(0xFFF5F3FF);
     case 'shopping': return const Color(0xFFFDF2F8);
     case 'nature': return kGreen100;
+    case 'mosque': return const Color(0xFFE8F5E9);
     default: return kBlue100;
   }
 }
@@ -959,6 +960,7 @@ Color activityTypeText(String type) {
     case 'culture': return kPurple700;
     case 'shopping': return kPink500;
     case 'nature': return kGreen700;
+    case 'mosque': return const Color(0xFF1B5E20);
     default: return kBlue700;
   }
 }

@@ -255,6 +255,71 @@ class PlacesService {
     return null;
   }
 
+  /// Searches for mosques and surau near a coordinate.
+  ///
+  /// Uses the Places API (New) Nearby Search filtered to `mosque` type.
+  /// Returns [Activity] objects with type `'mosque'`.
+  Future<List<Activity>> searchMosquesNearby(
+    double lat,
+    double lng, {
+    double radius = 1500.0,
+  }) async {
+    if (_apiKey.isEmpty) return [];
+
+    try {
+      final uri =
+          Uri.parse('https://places.googleapis.com/v1/places:searchNearby');
+      final response = await http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': _apiKey,
+          'X-Goog-FieldMask':
+              'places.id,places.displayName,places.location,places.primaryType,places.shortFormattedAddress',
+        },
+        body: jsonEncode({
+          'locationRestriction': {
+            'circle': {
+              'center': {'latitude': lat, 'longitude': lng},
+              'radius': radius,
+            },
+          },
+          'includedTypes': ['mosque'],
+          'maxResultCount': 20,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final places = data['places'] as List<dynamic>?;
+        if (places == null) return [];
+
+        return places.map((p) {
+          final loc = p['location'] as Map<String, dynamic>?;
+          return Activity(
+            time: 'Prayer stop',
+            title: p['displayName']?['text'] as String? ?? 'Masjid / Surau',
+            location: p['shortFormattedAddress'] as String? ?? '',
+            duration: '15–30 min',
+            type: 'mosque',
+            image: '',
+            description: 'Nearby surau or masjid.',
+            lat: loc?['latitude'] as double?,
+            lng: loc?['longitude'] as double?,
+            placeId: p['id'] as String?,
+          );
+        }).toList();
+      } else {
+        debugPrint(
+          '[PlacesService] searchMosquesNearby HTTP ${response.statusCode}: ${response.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('[PlacesService] searchMosquesNearby Exception: $e');
+    }
+    return [];
+  }
+
   /// Searches for nearby places around a specific coordinate.
   Future<List<Activity>?> searchNearbyPlaces(double lat, double lng, {double radius = 1000.0}) async {
     if (_apiKey.isEmpty) return null;

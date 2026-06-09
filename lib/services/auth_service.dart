@@ -108,9 +108,15 @@ class AuthService extends ChangeNotifier {
     await _auth.signInWithEmailAndPassword(email: email, password: password);
   }
 
-  /// Signs in (or registers) with Google.
-  /// Returns the [AppUser] on success; throws on failure.
-  Future<AppUser?> signInWithGoogle() async {
+  /// Step 1 of Google sign-in: do OAuth only.
+  ///
+  /// Returns a map with:
+  /// - `isNewUser` (bool): true if no Firestore profile exists yet
+  /// - `appUser` (AppUser?): populated when isNewUser == false
+  /// - `uid`, `name`, `email` (String): from Google, for pre-filling the form
+  ///
+  /// Returns null if the user cancelled.
+  Future<Map<String, dynamic>?> signInWithGoogleInitial() async {
     final googleUser = await _googleSignIn.signIn();
     if (googleUser == null) return null; // user cancelled
 
@@ -124,24 +130,74 @@ class AuthService extends ChangeNotifier {
     final firebaseUser = userCred.user;
     if (firebaseUser == null) return null;
 
-    // Create Firestore profile on first sign-in
     final docRef = _firestore.collection('users').doc(firebaseUser.uid);
     final docSnap = await docRef.get();
-    if (!docSnap.exists) {
-      await docRef.set({
+
+    if (docSnap.exists) {
+      // Existing user — load profile and return
+      _currentUser = await getCurrentUserProfile(firebaseUser.uid);
+      notifyListeners();
+      return {
+        'isNewUser': false,
+        'appUser': _currentUser,
         'uid': firebaseUser.uid,
-        'name': firebaseUser.displayName ?? googleUser.displayName ?? 'Traveler',
+        'name': firebaseUser.displayName ?? googleUser.displayName ?? '',
         'email': firebaseUser.email ?? googleUser.email,
-        'nationality': 'Malaysian',
-        'dietaryPreference': 'None',
-        'role': 'traveler',
-        'isSuspended': false,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      };
     }
 
-    _currentUser = await getCurrentUserProfile(firebaseUser.uid);
+    // New user — return info for the register screen to pre-fill
+    return {
+      'isNewUser': true,
+      'appUser': null,
+      'uid': firebaseUser.uid,
+      'name': firebaseUser.displayName ?? googleUser.displayName ?? '',
+      'email': firebaseUser.email ?? googleUser.email,
+    };
+  }
+
+  /// Step 2 of Google sign-in (new users only): write the Firestore profile.
+  /// Firebase Auth user already exists from [signInWithGoogleInitial].
+  Future<AppUser?> completeGoogleRegistration({
+    required String uid,
+    required String name,
+    required String email,
+    required String nationality,
+    required String dietaryPreference,
+  }) async {
+    await _firestore.collection('users').doc(uid).set({
+      'uid': uid,
+      'name': name,
+      'email': email,
+      'nationality': nationality,
+      'dietaryPreference': dietaryPreference,
+      'role': 'traveler',
+      'isSuspended': false,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    _currentUser = await getCurrentUserProfile(uid);
     notifyListeners();
+    return _currentUser;
+  }
+
+  /// Signs in (or registers) with Google.
+  /// Returns the [AppUser] on success; throws on failure.
+  Future<AppUser?> signInWithGoogle() async {
+    final result = await signInWithGoogleInitial();
+    if (result == null) return null;
+
+    if (result['isNewUser'] == true) {
+      // Auto-create with defaults (legacy path — UI should use the new flow)
+      await completeGoogleRegistration(
+        uid: result['uid'] as String,
+        name: result['name'] as String,
+        email: result['email'] as String,
+        nationality: 'Malaysian',
+        dietaryPreference: 'None',
+      );
+    }
+
     return _currentUser;
   }
 
