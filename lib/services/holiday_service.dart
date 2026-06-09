@@ -56,7 +56,15 @@ class HolidayService {
 
     final federal = await _fetchFederal(year);
     final state = _localState(year);
-    final merged = [...federal, ...state];
+
+    // Dedupe by date + normalized name so a curated state entry never appears
+    // twice if it overlaps a federal one returned by Nager.
+    final seen = <String>{};
+    final merged = <Holiday>[];
+    for (final h in [...federal, ...state]) {
+      final key = '${h.date}|${h.name.trim().toLowerCase()}';
+      if (seen.add(key)) merged.add(h);
+    }
     _cache[year] = merged;
     return merged;
   }
@@ -93,36 +101,74 @@ class HolidayService {
 
   // ── Internal ───────────────────────────────────────────────────────────────
 
+  /// National holidays = curated list (primary, since Nager has no MY data)
+  /// merged with whatever Nager returns (best-effort, in case coverage lands
+  /// later). Overlaps are deduped by the caller in [fetchYear].
   Future<List<Holiday>> _fetchFederal(int year) async {
+    final curated = (federalHolidaysByYear[year] ?? const [])
+        .map((e) => Holiday(date: e.date, name: e.name, scope: 'federal'))
+        .toList();
+    if (curated.isEmpty) {
+      debugPrint(
+          '[HolidayService] No curated national holidays for $year — refresh '
+          'federalHolidaysByYear in lib/data/my_state_holidays.dart.');
+    }
+    final remote = await _fetchNagerFederal(year);
+    return [...curated, ...remote];
+  }
+
+  Future<List<Holiday>> _fetchNagerFederal(int year) async {
     final uri = Uri.parse('$_base/$year/MY');
     try {
       final resp = await http.get(uri);
       if (resp.statusCode != 200) {
-        debugPrint('[HolidayService] Nager.Date HTTP ${resp.statusCode}');
+        // 204 = Nager has no Malaysia data (expected); curated list covers it.
+        debugPrint('[HolidayService] Nager.Date HTTP ${resp.statusCode} '
+            '(using curated national list)');
         return [];
       }
       final list = jsonDecode(resp.body) as List<dynamic>;
-      return list.map((raw) {
-        final m = raw as Map<String, dynamic>;
-        // Nager exposes a `global` flag — true means observed everywhere.
-        // Some MY entries arrive with `global:false` but no MY county
-        // breakdown, so we still surface them as federal-scope to be safe.
-        return Holiday(
-          date: (m['date'] as String?) ?? '',
-          name: (m['localName'] as String?) ??
-              (m['name'] as String?) ??
-              'Public Holiday',
-          scope: 'federal',
-        );
-      }).where((h) => h.date.isNotEmpty).toList();
+      return list
+          .map((raw) {
+            final m = raw as Map<String, dynamic>;
+            final global = m['global'] as bool? ?? true;
+            final counties =
+                (m['counties'] as List?)?.cast<String>() ?? const [];
+            // Only nationwide days are surfaced as federal. State-specific
+            // entries (global:false WITH a county breakdown) are dropped here
+            // and owned by the curated [stateHolidaysByYear] list instead —
+            // Nager's MY county codes are numeric ISO (MY-01) and don't match
+            // our alpha stateId mapping, and treating them as federal would
+            // wrongly flag the holiday for all 16 states. Ambiguous entries
+            // (global:false but no counties) stay federal to be safe.
+            if (!global && counties.isNotEmpty) return null;
+            return Holiday(
+              date: (m['date'] as String?) ?? '',
+              name: (m['localName'] as String?) ??
+                  (m['name'] as String?) ??
+                  'Public Holiday',
+              scope: 'federal',
+            );
+          })
+          .whereType<Holiday>()
+          .where((h) => h.date.isNotEmpty)
+          .toList();
     } catch (e) {
-      debugPrint('[HolidayService] _fetchFederal exception: $e');
+      debugPrint('[HolidayService] _fetchNagerFederal exception: $e');
       return [];
     }
   }
 
   List<Holiday> _localState(int year) {
-    final entries = stateHolidaysByYear[year] ?? const [];
+    final entries = stateHolidaysByYear[year];
+    if (entries == null) {
+      // State-specific birthdays/observances are curated per year and must be
+      // refreshed from the gazette. Surface the gap instead of failing silently.
+      debugPrint(
+          '[HolidayService] No curated state holidays for $year — refresh '
+          'stateHolidaysByYear in lib/data/my_state_holidays.dart.');
+      return const [];
+    }
     return entries
         .map((e) => Holiday(
               date: e.date,

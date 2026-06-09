@@ -43,9 +43,13 @@ class DayForecast {
 /// `null` as "no forecast available" rather than "no rain".
 class WeatherService {
   static const _base = 'https://api.open-meteo.com/v1/forecast';
+  static const _geoBase = 'https://geocoding-api.open-meteo.com/v1/search';
 
   /// Cache keyed by `"$lat,$lng|$startIso|$endIso"`. Lives for the session.
   final Map<String, List<DayForecast>> _cache = {};
+
+  /// Geocoding cache keyed by lowercased place name. Lives for the session.
+  final Map<String, ({double lat, double lng})> _geoCache = {};
 
   /// Fetches per-day forecast rows from [start] (inclusive) to [end] (inclusive).
   ///
@@ -101,6 +105,60 @@ class WeatherService {
     } catch (e) {
       debugPrint('[WeatherService] fetchDailyForecast exception: $e');
       return [];
+    }
+  }
+
+  /// Resolves a place name to coordinates using Open-Meteo's free geocoding
+  /// API (no key, no quota):
+  ///
+  ///   GET https://geocoding-api.open-meteo.com/v1/search?name={q}&count=10
+  ///
+  /// This is the quota-free fallback for weather coordinates, so rain warnings
+  /// keep working even when the Google Places API is rate-limited (429). Uses
+  /// the first comma-delimited segment (`"Cameron Highlands, Pahang"` →
+  /// `"Cameron Highlands"`) as the query.
+  ///
+  /// The API has no country filter and ambiguous names exist worldwide
+  /// (`"George Town"` → Cayman Islands, `"Victoria"` → many places), so we
+  /// fetch several candidates and prefer the Malaysian (`MY`) one, only falling
+  /// back to the top global match when no MY result exists.
+  ///
+  /// Returns `null` on miss or network failure.
+  Future<({double lat, double lng})?> geocode(String place) async {
+    final cleaned = place.split(',').first.trim();
+    if (cleaned.isEmpty) return null;
+    final cached = _geoCache[cleaned.toLowerCase()];
+    if (cached != null) return cached;
+
+    final uri = Uri.parse(_geoBase).replace(queryParameters: {
+      'name': cleaned,
+      'count': '10',
+      'language': 'en',
+    });
+    try {
+      final resp = await http.get(uri);
+      if (resp.statusCode != 200) {
+        debugPrint('[WeatherService] geocode HTTP ${resp.statusCode}');
+        return null;
+      }
+      final body = jsonDecode(resp.body) as Map<String, dynamic>;
+      final results = (body['results'] as List?)?.cast<Map<String, dynamic>>();
+      if (results == null || results.isEmpty) return null;
+
+      // Prefer a Malaysian match; fall back to the top global result.
+      final my = results.firstWhere(
+        (r) => (r['country_code'] as String?)?.toUpperCase() == 'MY',
+        orElse: () => results.first,
+      );
+      final lat = _asDouble(my['latitude']);
+      final lng = _asDouble(my['longitude']);
+      if (lat == null || lng == null) return null;
+      final coords = (lat: lat, lng: lng);
+      _geoCache[cleaned.toLowerCase()] = coords;
+      return coords;
+    } catch (e) {
+      debugPrint('[WeatherService] geocode exception: $e');
+      return null;
     }
   }
 

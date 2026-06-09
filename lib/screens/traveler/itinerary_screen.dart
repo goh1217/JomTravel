@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
 import '../../models/attraction_candidate.dart';
 import 'attraction_detail_screen.dart';
@@ -13,7 +12,6 @@ import '../../services/places_service.dart';
 import '../../services/weather_service.dart';
 import '../../services/holiday_service.dart';
 import 'packing_list_screen.dart';
-import 'packing_rules.dart';
 
 /// Day rain probability above which outdoor activities get a warning chip.
 const double _kRainWarnThreshold = 60.0;
@@ -114,7 +112,15 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       if (mounted) setState(() => _holidays = holidays);
     } catch (_) {/* silent */}
 
-    if (lat == null || lng == null) return;
+    // Quota-free fallback: when no activity carried Places coordinates (e.g.
+    // the Places API was rate-limited at build time), geocode the destination
+    // via Open-Meteo so rain warnings still work.
+    if (lat == null || lng == null) {
+      final coords = await _weatherSvc.geocode(_itin.destination);
+      if (coords == null) return;
+      lat = coords.lat;
+      lng = coords.lng;
+    }
 
     try {
       final forecast = await _weatherSvc.fetchDailyForecast(
@@ -132,11 +138,15 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     } catch (_) {/* silent */}
   }
 
-  /// Holidays whose date matches `_days[dayIdx]`.
+  /// Holidays whose date matches `_days[dayIdx]`. Normalizes the day's stored
+  /// date string to `YYYY-MM-DD` first so legacy/non-ISO values still match the
+  /// holiday ISO dates.
   List<Holiday> _holidaysForDay(int dayIdx) {
     if (dayIdx >= _days.length) return const [];
-    final iso = _days[dayIdx].date;
-    if (iso.isEmpty) return const [];
+    final raw = _days[dayIdx].date;
+    if (raw.isEmpty) return const [];
+    final parsed = DateTime.tryParse(raw);
+    final iso = parsed != null ? _ymd(parsed) : raw;
     return _holidays.where((h) => h.date == iso).toList();
   }
 
@@ -298,13 +308,28 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   /// into the day's plan (in-memory only — matches the existing edit flow).
   Future<void> _openIndoorSwapSheet(int dayIdx, int actIdx) async {
     final current = _days[dayIdx].activities[actIdx];
-    if (current.lat == null || current.lng == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text(
-                'Cannot suggest alternatives — this stop has no coordinates.')),
-      );
-      return;
+
+    // Resolve a search center. Older saved stops (built when the Places API
+    // was rate-limited) have no lat/lng, so fall back to the quota-free
+    // Open-Meteo geocoder using the stop's area, then the trip destination.
+    double? lat = current.lat;
+    double? lng = current.lng;
+    if (lat == null || lng == null) {
+      final area =
+          current.location.isNotEmpty ? current.location : _itin.destination;
+      final coords = await _weatherSvc.geocode(area) ??
+          await _weatherSvc.geocode(_itin.destination);
+      if (!mounted) return;
+      if (coords == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text(
+                  'Cannot suggest alternatives — could not locate this stop.')),
+        );
+        return;
+      }
+      lat = coords.lat;
+      lng = coords.lng;
     }
 
     final replacement = await showModalBottomSheet<Activity>(
@@ -314,7 +339,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => _IndoorSwapSheet(originalActivity: current),
+      builder: (_) => _IndoorSwapSheet(
+        originalActivity: current,
+        searchLat: lat!,
+        searchLng: lng!,
+      ),
     );
 
     if (replacement != null && mounted) {
@@ -2167,7 +2196,17 @@ class _AddStopSheetState extends State<_AddStopSheet> {
 /// stop for the nearest indoor alternative.
 class _IndoorSwapSheet extends StatefulWidget {
   final Activity originalActivity;
-  const _IndoorSwapSheet({required this.originalActivity});
+
+  /// Search center for nearby alternatives. Falls back to a geocoded location
+  /// when [originalActivity] itself has no coordinates.
+  final double searchLat;
+  final double searchLng;
+
+  const _IndoorSwapSheet({
+    required this.originalActivity,
+    required this.searchLat,
+    required this.searchLng,
+  });
 
   @override
   State<_IndoorSwapSheet> createState() => _IndoorSwapSheetState();
@@ -2186,9 +2225,11 @@ class _IndoorSwapSheetState extends State<_IndoorSwapSheet> {
 
   Future<void> _fetch() async {
     final orig = widget.originalActivity;
+    final centerLat = widget.searchLat;
+    final centerLng = widget.searchLng;
     try {
       final results = await PlacesService()
-              .searchNearbyPlaces(orig.lat!, orig.lng!, radius: 5000) ??
+              .searchNearbyPlaces(centerLat, centerLng, radius: 5000) ??
           const <Activity>[];
 
       final ranked = <_RankedAlt>[];
@@ -2204,7 +2245,7 @@ class _IndoorSwapSheetState extends State<_IndoorSwapSheet> {
         );
         if (classified != 'indoor') continue;
 
-        final km = _haversineKm(orig.lat!, orig.lng!, r.lat!, r.lng!);
+        final km = _haversineKm(centerLat, centerLng, r.lat!, r.lng!);
         ranked.add(_RankedAlt(activity: r, distanceKm: km));
       }
       ranked.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));

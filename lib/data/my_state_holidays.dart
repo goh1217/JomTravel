@@ -31,6 +31,135 @@ const Map<String, String> stateIdToIso = {
   'sarawak': 'MY-SWK',
 };
 
+/// Ordered keyword → `stateId` table for resolving a free-text destination
+/// (e.g. `"Cameron Highlands, Pahang"`, `"George Town"`) to the app-level
+/// state id. More specific city/landmark keywords come first so they win over
+/// broader state-name matches. Used by [resolveStateId].
+///
+/// Keep keywords lowercase; matching is done on a lowercased destination.
+const List<MapEntry<String, String>> _destinationKeywords = [
+  // Federal territories
+  MapEntry('putrajaya', 'putrajaya'),
+  MapEntry('labuan', 'labuan'),
+  MapEntry('kuala lumpur', 'kuala-lumpur'),
+  // Penang
+  MapEntry('george town', 'penang'),
+  MapEntry('georgetown', 'penang'),
+  MapEntry('butterworth', 'penang'),
+  MapEntry('penang', 'penang'),
+  MapEntry('pulau pinang', 'penang'),
+  // Kedah
+  MapEntry('langkawi', 'kedah'),
+  MapEntry('alor setar', 'kedah'),
+  MapEntry('kedah', 'kedah'),
+  // Pahang
+  MapEntry('cameron highlands', 'pahang'),
+  MapEntry('cameron', 'pahang'),
+  MapEntry('genting', 'pahang'),
+  MapEntry('kuantan', 'pahang'),
+  MapEntry('fraser', 'pahang'),
+  MapEntry('tioman', 'pahang'),
+  MapEntry('pahang', 'pahang'),
+  // Sabah
+  MapEntry('kota kinabalu', 'sabah'),
+  MapEntry('sandakan', 'sabah'),
+  MapEntry('sabah', 'sabah'),
+  // Sarawak
+  MapEntry('kuching', 'sarawak'),
+  MapEntry('miri', 'sarawak'),
+  MapEntry('sarawak', 'sarawak'),
+  // Melaka
+  MapEntry('malacca', 'melaka'),
+  MapEntry('melaka', 'melaka'),
+  // Johor
+  MapEntry('johor bahru', 'johor'),
+  MapEntry('desaru', 'johor'),
+  MapEntry('johor', 'johor'),
+  // Selangor
+  MapEntry('shah alam', 'selangor'),
+  MapEntry('petaling jaya', 'selangor'),
+  MapEntry('subang', 'selangor'),
+  MapEntry('klang', 'selangor'),
+  MapEntry('selangor', 'selangor'),
+  // Negeri Sembilan
+  MapEntry('port dickson', 'negeri-sembilan'),
+  MapEntry('seremban', 'negeri-sembilan'),
+  MapEntry('negeri sembilan', 'negeri-sembilan'),
+  // Perak
+  MapEntry('ipoh', 'perak'),
+  MapEntry('taiping', 'perak'),
+  MapEntry('pangkor', 'perak'),
+  MapEntry('perak', 'perak'),
+  // Perlis
+  MapEntry('kangar', 'perlis'),
+  MapEntry('perlis', 'perlis'),
+  // Kelantan
+  MapEntry('kota bharu', 'kelantan'),
+  MapEntry('kelantan', 'kelantan'),
+  // Terengganu
+  MapEntry('kuala terengganu', 'terengganu'),
+  MapEntry('redang', 'terengganu'),
+  MapEntry('perhentian', 'terengganu'),
+  MapEntry('terengganu', 'terengganu'),
+];
+
+/// Resolves a free-text [destination] string to an app-level `stateId`
+/// (e.g. `"Cameron Highlands, Pahang"` → `'pahang'`).
+///
+/// Returns `'custom'` when nothing matches — callers degrade to federal-only
+/// holidays, which is the previous behaviour. This is what unlocks
+/// state-specific holiday detection for Firestore-built trips, whose docs only
+/// store a destination string and not a stateId.
+String resolveStateId(String destination) {
+  final lower = destination.toLowerCase();
+  for (final entry in _destinationKeywords) {
+    if (lower.contains(entry.key)) return entry.value;
+  }
+  return 'custom';
+}
+
+/// One curated national (federal) Malaysian public holiday.
+class NationalHolidayEntry {
+  /// ISO date `YYYY-MM-DD` in Asia/Kuala_Lumpur.
+  final String date;
+
+  /// Localised display name.
+  final String name;
+
+  const NationalHolidayEntry({required this.date, required this.name});
+}
+
+/// Hand-curated NATIONWIDE Malaysian public holidays per calendar year.
+///
+/// Why curated and not from an API: Nager.Date — the only free, key-less
+/// holiday API — returns `204 No Content` for every Malaysia year (it has no
+/// MY coverage), and most other providers need an API key. Curating the
+/// national list keeps the feature free, accurate, offline-capable, and immune
+/// to web CORS issues.
+///
+/// Maintenance: lunar/Islamic dates (Hari Raya, Wesak, Deepavali, Awal
+/// Muharram, Maulidur Rasul) shift yearly and are gazette-confirmed — refresh
+/// this map once per year against the official JPA calendar.
+const Map<int, List<NationalHolidayEntry>> federalHolidaysByYear = {
+  2026: [
+    NationalHolidayEntry(date: '2026-01-01', name: "New Year's Day"),
+    NationalHolidayEntry(date: '2026-02-17', name: 'Chinese New Year'),
+    NationalHolidayEntry(date: '2026-02-18', name: 'Chinese New Year (Second Day)'),
+    NationalHolidayEntry(date: '2026-03-20', name: 'Hari Raya Aidilfitri'),
+    NationalHolidayEntry(date: '2026-03-21', name: 'Hari Raya Aidilfitri (Second Day)'),
+    NationalHolidayEntry(date: '2026-05-01', name: 'Labour Day'),
+    NationalHolidayEntry(date: '2026-05-27', name: 'Hari Raya Aidiladha'),
+    NationalHolidayEntry(date: '2026-05-31', name: 'Wesak Day'),
+    NationalHolidayEntry(date: '2026-06-01', name: "Yang di-Pertuan Agong's Birthday"),
+    NationalHolidayEntry(date: '2026-06-16', name: 'Awal Muharram (Maal Hijrah)'),
+    NationalHolidayEntry(date: '2026-08-25', name: "Maulidur Rasul"),
+    NationalHolidayEntry(date: '2026-08-31', name: 'National Day (Merdeka)'),
+    NationalHolidayEntry(date: '2026-09-16', name: 'Malaysia Day'),
+    NationalHolidayEntry(date: '2026-11-08', name: 'Deepavali'),
+    NationalHolidayEntry(date: '2026-12-25', name: 'Christmas Day'),
+  ],
+};
+
 /// One curated state-specific holiday.
 class StateHolidayEntry {
   /// ISO date `YYYY-MM-DD` in Asia/Kuala_Lumpur.

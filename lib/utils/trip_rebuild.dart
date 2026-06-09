@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../data/malaysia_data.dart';
+import '../data/my_state_holidays.dart';
 import '../services/places_service.dart';
 
 /// Rebuilds a [TripItinerary] from a raw Firestore document map.
@@ -140,7 +141,11 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
   return TripItinerary(
     id: doc['id'] as String?,
     destination: tripSummary['destination']?.toString() ?? destination,
-    stateId: 'custom',
+    // Derive the state from the destination text so state-specific public
+    // holidays resolve. Falls back to 'custom' (federal-only) when unknown.
+    stateId: resolveStateId(
+      tripSummary['destination']?.toString() ?? destination,
+    ),
     coverImage: coverImage,
     weatherTemp: '30°C',
     weatherCondition: 'Tropical',

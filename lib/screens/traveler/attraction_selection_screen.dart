@@ -193,6 +193,31 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
         approvedAttractions: _selected,
       );
 
+      // Task 3A: persist an activityType (outdoor/indoor/mixed) on every
+      // activity so the tag lives in Firestore, not just derived at read-time.
+      // Prefer a valid AI-supplied value; otherwise classify from the activity's
+      // category + name + description.
+      final days = generatedPlan['dailyItinerary'];
+      if (days is List) {
+        for (final d in days) {
+          if (d is! Map) continue;
+          final acts = d['activities'];
+          if (acts is! List) continue;
+          for (final a in acts) {
+            if (a is! Map) continue;
+            final raw = (a['activityType']?.toString() ?? '').toLowerCase();
+            a['activityType'] =
+                (raw == 'outdoor' || raw == 'indoor' || raw == 'mixed')
+                    ? raw
+                    : classifyActivityType(
+                        type: a['category']?.toString() ?? 'sightseeing',
+                        title: a['name']?.toString() ?? '',
+                        description: a['description']?.toString() ?? '',
+                      );
+          }
+        }
+      }
+
       // Fetch cover image
       String coverImageUrl =
           'https://images.unsplash.com/photo-1596422846543-74c6ca7ca3d2?auto=format&fit=crop&q=80&w=800';

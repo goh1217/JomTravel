@@ -146,6 +146,8 @@ class Activity {
     String? city,
     String? placeId,
     String? activityType,
+    double? lat,
+    double? lng,
   }) {
     return Activity(
       time: time ?? this.time,
@@ -158,8 +160,8 @@ class Activity {
       openingHours: openingHours,
       dietary: dietary,
       photos: photos,
-      lat: lat,
-      lng: lng,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
       city: city ?? this.city,
       placeId: placeId ?? this.placeId,
       activityType: activityType ?? this.activityType,
