@@ -409,4 +409,99 @@ class PlacesService {
     }
     return null;
   }
+
+  // ── Prayer Stops ──────────────────────────────────────────────────────────
+
+  /// Searches for mosques and surau near each activity stop along the route.
+  /// Deduplicates by place ID. Returns a flat list of prayer-stop [Activity]s.
+  Future<List<Activity>> searchMosquesAlongRoute(
+    List<Activity> activities, {
+    double radius = 1500.0,
+  }) async {
+    if (_apiKey.isEmpty) return [];
+
+    final stops = activities
+        .where((a) => a.lat != null && a.lng != null)
+        .toList();
+    if (stops.isEmpty) return [];
+
+    final seen = <String>{};
+    final results = <Activity>[];
+
+    for (final stop in stops) {
+      final nearby = await _searchNearbyMosques(
+        stop.lat!,
+        stop.lng!,
+        radius: radius,
+      );
+      for (final place in nearby) {
+        final id = place.placeId ?? '${place.lat},${place.lng}';
+        if (seen.add(id)) {
+          results.add(place);
+        }
+      }
+    }
+    return results;
+  }
+
+  /// Searches for mosques/surau near a single coordinate using includedTypes.
+  Future<List<Activity>> _searchNearbyMosques(
+    double lat,
+    double lng, {
+    double radius = 1500.0,
+  }) async {
+    try {
+      final uri = Uri.parse(
+        'https://places.googleapis.com/v1/places:searchNearby',
+      );
+      final response = await http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': _apiKey,
+          'X-Goog-FieldMask':
+              'places.id,places.displayName,places.location,'
+              'places.shortFormattedAddress',
+        },
+        body: jsonEncode({
+          'includedTypes': ['mosque'],
+          'locationRestriction': {
+            'circle': {
+              'center': {'latitude': lat, 'longitude': lng},
+              'radius': radius,
+            },
+          },
+          'maxResultCount': 10,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final places = data['places'] as List<dynamic>? ?? [];
+        return places.map((raw) {
+          final p = raw as Map<String, dynamic>;
+          final loc = p['location'] as Map<String, dynamic>?;
+          return Activity(
+            time: 'Prayer Stop',
+            title: (p['displayName']?['text'] as String?) ?? 'Masjid/Surau',
+            location: (p['shortFormattedAddress'] as String?) ?? '',
+            duration: '15 min',
+            type: 'mosque',
+            image: '',
+            description: 'Nearby mosque or surau for prayer.',
+            lat: loc?['latitude'] as double?,
+            lng: loc?['longitude'] as double?,
+            placeId: p['id'] as String?,
+          );
+        }).toList();
+      } else {
+        debugPrint(
+          '[PlacesService] _searchNearbyMosques HTTP ${response.statusCode}: ${response.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('[PlacesService] _searchNearbyMosques Exception: $e');
+    }
+    return [];
+  }
 }

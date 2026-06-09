@@ -39,6 +39,8 @@ class MapProvider extends ChangeNotifier {
     _isLoadingDetails = false;
     _nearbyPlaces.clear(); // Clear nearby places when switching days
     _dayPolyline = null;
+    _prayerStops.clear(); // Clear prayer stops when switching days
+    _isLoadingPrayerStops = false;
     notifyListeners();
   }
 
@@ -136,5 +138,44 @@ class MapProvider extends ChangeNotifier {
   void clearNearbyPlaces() {
     _nearbyPlaces.clear();
     notifyListeners();
+  }
+
+  // ── Prayer Stops (Masjid / Surau) ─────────────────────────────────────────
+
+  List<Activity> _prayerStops = [];
+  bool _isLoadingPrayerStops = false;
+  bool _showPrayerStops = false;
+
+  List<Activity> get prayerStops => _prayerStops;
+  bool get isLoadingPrayerStops => _isLoadingPrayerStops;
+  bool get showPrayerStops => _showPrayerStops;
+
+  /// Toggles the prayer-stop overlay.
+  /// Fetches from the API on first enable; subsequent toggles use the cache.
+  Future<void> togglePrayerStops(List<Activity> activities) async {
+    if (_showPrayerStops) {
+      // Turn off — keep cached results so re-enable is instant
+      _showPrayerStops = false;
+      notifyListeners();
+      return;
+    }
+
+    _showPrayerStops = true;
+    notifyListeners();
+
+    // Only fetch if we don't already have results for this day
+    if (_prayerStops.isEmpty) {
+      _isLoadingPrayerStops = true;
+      notifyListeners();
+      try {
+        final results = await _placesService.searchMosquesAlongRoute(
+          activities,
+        );
+        _prayerStops = results;
+      } finally {
+        _isLoadingPrayerStops = false;
+        notifyListeners();
+      }
+    }
   }
 }
