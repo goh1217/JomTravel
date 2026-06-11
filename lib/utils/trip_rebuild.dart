@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../data/malaysia_data.dart';
+import '../data/my_state_holidays.dart';
 import '../services/places_service.dart';
 
 /// Rebuilds a [TripItinerary] from a raw Firestore document map.
@@ -90,21 +91,34 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
         } catch (_) {}
       }
 
-      parsedActs.add(
-        Activity(
-          time: a['time']?.toString() ?? '',
-          title: name,
-          location: a['location']?.toString() ?? '',
-          duration: a['duration']?.toString() ?? '1h – 2h',
-          type: a['category']?.toString() ?? 'sightseeing',
-          image: actImage,
-          description: a['description']?.toString() ?? '',
-          lat: lat,
-          lng: lng,
-          placeId: placeId,
-          city: destination,
-        ),
-      );
+      final rawType = a['category']?.toString() ?? 'sightseeing';
+      final rawDesc = a['description']?.toString() ?? '';
+      final rawActivityType = (a['activityType']?.toString() ?? '').toLowerCase();
+      // Prefer the AI-supplied value; otherwise infer from category + name.
+      final activityType = (rawActivityType == 'outdoor' ||
+              rawActivityType == 'indoor' ||
+              rawActivityType == 'mixed')
+          ? rawActivityType
+          : classifyActivityType(
+              type: rawType,
+              title: name,
+              description: rawDesc,
+            );
+
+      parsedActs.add(Activity(
+        time: a['time']?.toString() ?? '',
+        title: name,
+        location: a['location']?.toString() ?? '',
+        duration: a['duration']?.toString() ?? '1h – 2h',
+        type: rawType,
+        image: actImage,
+        description: rawDesc,
+        lat: lat,
+        lng: lng,
+        placeId: placeId,
+        city: destination,
+        activityType: activityType,
+      ));
     }
 
     parsedDays.add(
@@ -127,7 +141,11 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
   return TripItinerary(
     id: doc['id'] as String?,
     destination: tripSummary['destination']?.toString() ?? destination,
-    stateId: 'custom',
+    // Derive the state from the destination text so state-specific public
+    // holidays resolve. Falls back to 'custom' (federal-only) when unknown.
+    stateId: resolveStateId(
+      tripSummary['destination']?.toString() ?? destination,
+    ),
     coverImage: coverImage,
     weatherTemp: '30°C',
     weatherCondition: 'Tropical',

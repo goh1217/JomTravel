@@ -4,11 +4,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
 import '../../services/auth_service.dart';
+import '../../services/places_service.dart';
+import '../../services/weather_service.dart';
 import '../../utils/trip_rebuild.dart';
 import '../../widgets/dietary_badge.dart';
 import 'itinerary_screen.dart';
 import 'my_trips_screen.dart';
 import 'plan_trip_screen.dart';
+
+/// Rain-probability threshold above which the home screen surfaces a per-trip
+/// weather alert. Lower than the itinerary screen's 60% so travellers see
+/// "moderate" rain warnings earlier in the planning flow.
+const double _kHomeRainAdvisoryThreshold = 40.0;
 
 class TravelerHomeScreen extends StatelessWidget {
   const TravelerHomeScreen({super.key});
@@ -209,9 +216,162 @@ class _ContentSection extends StatelessWidget {
 
 // ── Weather alert ─────────────────────────────────────────────────────────────
 
-class _WeatherAlert extends StatelessWidget {
+/// Surfaces a real, per-trip rain advisory on the home dashboard.
+///
+/// Picks the nearest upcoming (or in-progress) trip for the signed-in user,
+/// geocodes its destination via Places API, fetches the daily forecast from
+/// Open-Meteo, and renders an amber banner when any day in the trip exceeds
+/// [_kHomeRainAdvisoryThreshold]. Renders nothing when there is no upcoming
+/// trip, no coordinates, or no concerning rain in the forecast horizon.
+class _WeatherAlert extends StatefulWidget {
+  @override
+  State<_WeatherAlert> createState() => _WeatherAlertState();
+}
+
+class _WeatherAlertState extends State<_WeatherAlert> {
+  bool _loading = true;
+  _HomeRainAdvisory? _advisory;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAdvisory();
+  }
+
+  Future<void> _loadAdvisory() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      debugPrint('[WeatherAlert] No signed-in user — skipping.');
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+
+    try {
+      final query = await FirebaseFirestore.instance
+          .collection('trips')
+          .where('userId', isEqualTo: uid)
+          .get();
+      debugPrint('[WeatherAlert] Loaded ${query.docs.length} trips for user.');
+
+      final today = DateTime.now();
+      final todayDate = DateTime(today.year, today.month, today.day);
+
+      // Find the nearest upcoming or in-progress trip.
+      QueryDocumentSnapshot<Map<String, dynamic>>? nearest;
+      DateTime? nearestStart;
+      DateTime? nearestEnd;
+      for (final doc in query.docs) {
+        final data = doc.data();
+        final start = DateTime.tryParse(data['startDate']?.toString() ?? '');
+        final end = DateTime.tryParse(data['endDate']?.toString() ?? '');
+        if (start == null || end == null) continue;
+        if (end.isBefore(todayDate)) continue; // already finished
+        if (nearestStart == null || start.isBefore(nearestStart)) {
+          nearest = doc;
+          nearestStart = start;
+          nearestEnd = end;
+        }
+      }
+
+      if (nearest == null || nearestStart == null || nearestEnd == null) {
+        debugPrint('[WeatherAlert] No upcoming or in-progress trip found.');
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
+
+      final data = nearest.data();
+      final destination = (data['destination'] as String?) ?? '';
+      debugPrint(
+          '[WeatherAlert] Nearest trip: "$destination" ${_iso(nearestStart)}..${_iso(nearestEnd)}');
+      if (destination.isEmpty) {
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
+
+      // Resolve coords from the destination string. PlacesService caches IDs
+      // so repeated home-screen visits are cheap.
+      final weatherSvc = WeatherService();
+      double? lat;
+      double? lng;
+      final info = await PlacesService().getPlaceInfo(destination, '');
+      if (info?.lat != null && info?.lng != null) {
+        lat = info!.lat;
+        lng = info.lng;
+        debugPrint('[WeatherAlert] Coords resolved via Places: $lat, $lng.');
+      } else {
+        // Quota-free fallback so the advisory survives a Places 429.
+        final coords = await weatherSvc.geocode(destination);
+        if (coords != null) {
+          lat = coords.lat;
+          lng = coords.lng;
+          debugPrint('[WeatherAlert] Coords resolved via geocoding: $lat, $lng.');
+        }
+      }
+      if (lat == null || lng == null) {
+        debugPrint('[WeatherAlert] No coords for "$destination".');
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
+
+      // Clamp the forecast window to today..endDate so we never query past
+      // dates Open-Meteo cannot return.
+      final fetchStart = nearestStart.isBefore(todayDate)
+          ? todayDate
+          : nearestStart;
+      final forecast = await weatherSvc.fetchDailyForecast(
+        latitude: lat,
+        longitude: lng,
+        start: fetchStart,
+        end: nearestEnd,
+      );
+      debugPrint(
+          '[WeatherAlert] Forecast rows: ${forecast.length}. Probs: ${forecast.map((f) => f.rainProbPct?.round()).toList()}');
+
+      // Pick the highest-rain day in the window.
+      DayForecast? peak;
+      for (final f in forecast) {
+        if (f.rainProbPct == null) continue;
+        if (peak == null || (f.rainProbPct! > (peak.rainProbPct ?? 0))) {
+          peak = f;
+        }
+      }
+
+      if (peak == null ||
+          peak.rainProbPct == null ||
+          peak.rainProbPct! < _kHomeRainAdvisoryThreshold) {
+        debugPrint(
+            '[WeatherAlert] Peak rain ${peak?.rainProbPct?.round()}% below threshold ${_kHomeRainAdvisoryThreshold.toInt()}% — hiding banner.');
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
+
+      debugPrint(
+          '[WeatherAlert] Showing advisory: $destination ${peak.rainProbPct!.round()}% on ${_iso(peak.date)}.');
+
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _advisory = _HomeRainAdvisory(
+            destination: destination,
+            rainPct: peak!.rainProbPct!.round(),
+            date: peak.date,
+          );
+        });
+      }
+    } catch (e) {
+      debugPrint('[WeatherAlert] Unexpected error: $e');
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  static String _iso(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   @override
   Widget build(BuildContext context) {
+    if (_loading || _advisory == null) return const SizedBox.shrink();
+
+    final adv = _advisory!;
     return Container(
       decoration: BoxDecoration(
         color: kAmber50,
@@ -245,7 +405,7 @@ class _WeatherAlert extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Kuala Lumpur: 40% chance of afternoon rain on Apr 16–17. Bring a light jacket!',
+                  '${adv.destination}: ${adv.rainPct}% rain forecast on ${adv.dateLabel}. Bring a light jacket!',
                   style: TextStyle(color: kAmber700, fontSize: 11),
                 ),
               ],
@@ -254,6 +414,26 @@ class _WeatherAlert extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// In-memory record returned by the home-screen weather lookup.
+class _HomeRainAdvisory {
+  final String destination;
+  final int rainPct;
+  final DateTime date;
+  const _HomeRainAdvisory({
+    required this.destination,
+    required this.rainPct,
+    required this.date,
+  });
+
+  String get dateLabel {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${date.day} ${months[date.month - 1]}';
   }
 }
 

@@ -109,6 +109,10 @@ class Activity {
   /// Explicit Place ID if already known (e.g., from Nearby Search).
   final String? placeId;
 
+  /// Whether the activity happens primarily outdoors, indoors, or a mix.
+  /// Used for weather-aware rescheduling. Values: 'outdoor' | 'indoor' | 'mixed'.
+  final String activityType;
+
   const Activity({
     required this.time,
     required this.title,
@@ -124,6 +128,7 @@ class Activity {
     this.lng,
     this.city,
     this.placeId,
+    this.activityType = 'mixed',
   });
 
   /// Returns a list of photo URLs to show in detail screens (falls back to
@@ -140,6 +145,9 @@ class Activity {
     String? description,
     String? city,
     String? placeId,
+    String? activityType,
+    double? lat,
+    double? lng,
   }) {
     return Activity(
       time: time ?? this.time,
@@ -152,11 +160,68 @@ class Activity {
       openingHours: openingHours,
       dietary: dietary,
       photos: photos,
-      lat: lat,
-      lng: lng,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
       city: city ?? this.city,
       placeId: placeId ?? this.placeId,
+      activityType: activityType ?? this.activityType,
     );
+  }
+}
+
+/// Heuristic classifier that infers whether an activity is outdoor / indoor /
+/// mixed when the Firestore document or AI response did not supply the field.
+///
+/// Inputs:
+///   [type]       The high-level category (food, culture, nature, ...).
+///   [title]      The attraction name — keywords like "Park", "Mall" help.
+///   [description] Optional descriptive text.
+///
+/// Always returns one of: 'outdoor', 'indoor', 'mixed'.
+String classifyActivityType({
+  required String type,
+  required String title,
+  String description = '',
+}) {
+  final t = type.toLowerCase();
+  final blob = '${title.toLowerCase()} ${description.toLowerCase()}';
+
+  // Strong indoor signals (keywords win over category).
+  const indoorKw = [
+    'mall', 'museum', 'gallery', 'aquarium', 'spa', 'cinema', 'theatre',
+    'theater', 'restaurant', 'cafe', 'bistro', 'food court', 'bazaar',
+    'shopping centre', 'shopping center', 'arcade', 'planetarium',
+    'observatory deck', 'sky bar', 'sky bridge', 'tower', 'hawker centre',
+    'klcc', 'pavilion', 'central market', 'petaling street',
+  ];
+  for (final kw in indoorKw) {
+    if (blob.contains(kw)) return 'indoor';
+  }
+
+  // Strong outdoor signals.
+  const outdoorKw = [
+    'park', 'beach', 'island', 'hike', 'hiking', 'trail', 'waterfall',
+    'lake', 'river', 'mountain', 'mount ', 'summit', 'forest', 'jungle',
+    'garden', 'botanical', 'cave', 'reef', 'diving', 'snorkel', 'kayak',
+    'farm', 'tea plantation', 'paddy', 'plantation', 'safari', 'zoo',
+    'hill', 'outdoor', 'tour', 'lookout', 'viewpoint', 'cliff',
+  ];
+  for (final kw in outdoorKw) {
+    if (blob.contains(kw)) return 'outdoor';
+  }
+
+  // Fall back to category.
+  switch (t) {
+    case 'nature':
+      return 'outdoor';
+    case 'food':
+    case 'shopping':
+    case 'relaxation':
+      return 'indoor';
+    case 'culture':
+    case 'sightseeing':
+    default:
+      return 'mixed';
   }
 }
 

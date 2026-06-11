@@ -73,23 +73,26 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
   bool _isGenerating = false;
   String? _budgetError;
 
+  /// 'all' | 'indoor' | 'outdoor' — filters the visible attraction list.
+  /// Selections persist across filter changes (isSelected lives on the model).
+  String _activityFilter = 'all';
+
   @override
   void initState() {
     super.initState();
     // Deep-copy so mutations don't affect the parent
     _attractions = widget.suggestions
-        .map(
-          (a) => AttractionCandidate(
-            name: a.name,
-            location: a.location,
-            estimatedCost: a.estimatedCost,
-            duration: a.duration,
-            isCustom: a.isCustom,
-            category: a.category,
-            description: a.description,
-            isSelected: true,
-          ),
-        )
+        .map((a) => AttractionCandidate(
+              name: a.name,
+              location: a.location,
+              estimatedCost: a.estimatedCost,
+              duration: a.duration,
+              isCustom: a.isCustom,
+              category: a.category,
+              description: a.description,
+              isSelected: true,
+              activityType: a.activityType,
+            ))
         .toList();
   }
 
@@ -190,6 +193,31 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
         approvedAttractions: _selected,
       );
 
+      // Task 3A: persist an activityType (outdoor/indoor/mixed) on every
+      // activity so the tag lives in Firestore, not just derived at read-time.
+      // Prefer a valid AI-supplied value; otherwise classify from the activity's
+      // category + name + description.
+      final days = generatedPlan['dailyItinerary'];
+      if (days is List) {
+        for (final d in days) {
+          if (d is! Map) continue;
+          final acts = d['activities'];
+          if (acts is! List) continue;
+          for (final a in acts) {
+            if (a is! Map) continue;
+            final raw = (a['activityType']?.toString() ?? '').toLowerCase();
+            a['activityType'] =
+                (raw == 'outdoor' || raw == 'indoor' || raw == 'mixed')
+                    ? raw
+                    : classifyActivityType(
+                        type: a['category']?.toString() ?? 'sightseeing',
+                        title: a['name']?.toString() ?? '',
+                        description: a['description']?.toString() ?? '',
+                      );
+          }
+        }
+      }
+
       // Fetch cover image
       String coverImageUrl =
           'https://images.unsplash.com/photo-1596422846543-74c6ca7ca3d2?auto=format&fit=crop&q=80&w=800';
@@ -289,6 +317,7 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
             _buildHeader(),
             if (_budgetError != null) _buildBudgetAlert(),
             _buildBudgetBar(),
+            _buildActivityFilter(),
             Expanded(child: _buildAttractionList()),
             _buildFooter(),
           ],
@@ -562,14 +591,112 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
   }
 
   Widget _buildAttractionList() {
+    // Pair each candidate with its original index so toggle/remove still
+    // mutate the source list correctly when the visible list is filtered.
+    final visible = <MapEntry<int, AttractionCandidate>>[];
+    for (var i = 0; i < _attractions.length; i++) {
+      final a = _attractions[i];
+      final match = _activityFilter == 'all' ||
+          a.activityType == _activityFilter ||
+          (_activityFilter == 'indoor' && a.activityType == 'mixed');
+      if (match) visible.add(MapEntry(i, a));
+    }
+
+    if (visible.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.filter_alt_off, color: kSlate400, size: 32),
+              const SizedBox(height: 12),
+              Text(
+                'No ${_activityFilter == 'indoor' ? 'indoor' : 'outdoor'} attractions in the current list.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: kSlate500, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-      itemCount: _attractions.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, i) => _AttractionTile(
-        candidate: _attractions[i],
-        onToggle: () => _toggleSelection(i),
-        onRemove: _attractions[i].isCustom ? () => _removeAttraction(i) : null,
+      itemCount: visible.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, i) {
+        final entry = visible[i];
+        final originalIdx = entry.key;
+        return _AttractionTile(
+          candidate: entry.value,
+          onToggle: () => _toggleSelection(originalIdx),
+          onRemove:
+              entry.value.isCustom ? () => _removeAttraction(originalIdx) : null,
+        );
+      },
+    );
+  }
+
+  Widget _buildActivityFilter() {
+    Widget chip(String value, String label, IconData icon) {
+      final selected = _activityFilter == value;
+      // Tally selected (visible after filter) for the user's reference.
+      final matchedCount = _attractions.where((a) {
+        return value == 'all' ||
+            a.activityType == value ||
+            (value == 'indoor' && a.activityType == 'mixed');
+      }).length;
+      return GestureDetector(
+        onTap: () => setState(() => _activityFilter = value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: selected ? kBlue600 : Colors.white,
+            border: Border.all(color: selected ? kBlue600 : kSlate200),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: selected
+                ? [BoxShadow(color: kBlue600.withAlpha(40), blurRadius: 6)]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon,
+                  size: 14, color: selected ? Colors.white : kSlate600),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : kSlate700),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '$matchedCount',
+                style: TextStyle(
+                    fontSize: 10,
+                    color: selected ? Colors.blue.shade100 : kSlate400),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Row(
+        children: [
+          chip('all', 'All', Icons.dashboard_outlined),
+          const SizedBox(width: 8),
+          chip('indoor', 'Indoor friendly', Icons.home_work_outlined),
+          const SizedBox(width: 8),
+          chip('outdoor', 'Outdoor', Icons.terrain_outlined),
+        ],
       ),
     );
   }
@@ -935,16 +1062,15 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
       return;
     }
 
-    widget.onAdd(
-      AttractionCandidate(
-        name: name,
-        location: _location.trim(),
-        estimatedCost: cost,
-        duration: _duration,
-        isCustom: true,
-        category: _category,
-      ),
-    );
+    widget.onAdd(AttractionCandidate(
+      name: name,
+      location: _location.trim(),
+      estimatedCost: cost,
+      duration: _duration,
+      isCustom: true,
+      category: _category,
+      activityType: classifyActivityType(type: _category, title: name),
+    ));
 
     Navigator.pop(context);
   }

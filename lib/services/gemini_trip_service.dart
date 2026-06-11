@@ -122,7 +122,8 @@ Expected JSON schema:
       "estimatedCost": number (MYR per pax, 0 if free),
       "duration": "string (e.g. '1h', '2h', 'Half Day')",
       "description": "string (1–2 sentences)",
-      "category": "string (sightseeing | food | culture | nature | shopping | relaxation)"
+      "category": "string (sightseeing | food | culture | nature | shopping | relaxation)",
+      "activityType": "string (outdoor | indoor | mixed) — outdoor for parks/beaches/hikes, indoor for malls/museums/restaurants, mixed when both"
     }
   ],
   "estimatedTransportCostPerTrip": number (MYR, average cost per ride/trip),
@@ -259,7 +260,8 @@ Expected JSON schema:
           "description": "string",
           "estimatedCost": "string (e.g. MYR 15–30 per pax)",
           "transportSuggestion": "string",
-          "category": "string"
+          "category": "string",
+          "activityType": "string (outdoor | indoor | mixed)"
         }
       ]
     }

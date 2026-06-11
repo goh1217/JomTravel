@@ -1,6 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
 import '../../models/attraction_candidate.dart';
 import 'attraction_detail_screen.dart';
@@ -8,8 +9,12 @@ import 'route_map_screen.dart';
 import 'attraction_selection_screen.dart';
 import '../../widgets/places_autocomplete_field.dart';
 import '../../services/places_service.dart';
+import '../../services/weather_service.dart';
+import '../../services/holiday_service.dart';
 import 'packing_list_screen.dart';
-import 'packing_rules.dart';
+
+/// Day rain probability above which outdoor activities get a warning chip.
+const double _kRainWarnThreshold = 60.0;
 
 class ItineraryScreen extends StatefulWidget {
   final TripItinerary itinerary;
@@ -35,6 +40,17 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   /// Mutable copy of the itinerary's days so the user can add/remove stops.
   late List<_EditableDay> _days;
 
+  // ── Weather + holiday integration (PR B) ──────────────────────────────────
+  final WeatherService _weatherSvc = WeatherService();
+  final HolidayService _holidaySvc = HolidayService();
+
+  /// Day index (matches `_days`) → max precipitation probability (0–100).
+  /// Absent key means "no forecast" (date out of range or fetch failed).
+  final Map<int, double?> _dayRainProb = {};
+
+  /// Holidays applicable to this trip's date range + state.
+  List<Holiday> _holidays = [];
+
   static const _tabs = ['Itinerary', 'Transport', 'Docs', 'Packing'];
 
   @override
@@ -55,6 +71,90 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
           ),
         )
         .toList();
+    _loadWeatherAndHolidays();
+  }
+
+  /// Fetches per-day rain probability from Open-Meteo and the list of MY
+  /// holidays that overlap the trip dates. Best-effort: failures silently
+  /// degrade (no rain chips, no holiday chips), the rest of the screen works.
+  Future<void> _loadWeatherAndHolidays() async {
+    // Parse each day's date — old/legacy docs may have non-ISO strings.
+    final dates = <int, DateTime>{};
+    for (var i = 0; i < _days.length; i++) {
+      final parsed = DateTime.tryParse(_days[i].date);
+      if (parsed != null) dates[i] = parsed;
+    }
+    if (dates.isEmpty) return;
+
+    // Pick a representative lat/lng — first activity that has coordinates.
+    double? lat;
+    double? lng;
+    for (final d in _days) {
+      for (final a in d.activities) {
+        if (a.lat != null && a.lng != null) {
+          lat = a.lat;
+          lng = a.lng;
+          break;
+        }
+      }
+      if (lat != null) break;
+    }
+
+    // Holidays don't need lat/lng, just dates + stateId.
+    final tripStart = dates.values.reduce((a, b) => a.isBefore(b) ? a : b);
+    final tripEnd = dates.values.reduce((a, b) => a.isAfter(b) ? a : b);
+    try {
+      final holidays = await _holidaySvc.holidaysInRange(
+        start: tripStart,
+        end: tripEnd,
+        stateId: _itin.stateId,
+      );
+      if (mounted) setState(() => _holidays = holidays);
+    } catch (_) {/* silent */}
+
+    // Quota-free fallback: when no activity carried Places coordinates (e.g.
+    // the Places API was rate-limited at build time), geocode the destination
+    // via Open-Meteo so rain warnings still work.
+    if (lat == null || lng == null) {
+      final coords = await _weatherSvc.geocode(_itin.destination);
+      if (coords == null) return;
+      lat = coords.lat;
+      lng = coords.lng;
+    }
+
+    try {
+      final forecast = await _weatherSvc.fetchDailyForecast(
+        latitude: lat,
+        longitude: lng,
+        start: tripStart,
+        end: tripEnd,
+      );
+      final byDate = {for (final f in forecast) _ymd(f.date): f};
+      dates.forEach((dayIdx, dt) {
+        final f = byDate[_ymd(dt)];
+        _dayRainProb[dayIdx] = f?.rainProbPct;
+      });
+      if (mounted) setState(() {});
+    } catch (_) {/* silent */}
+  }
+
+  /// Holidays whose date matches `_days[dayIdx]`. Normalizes the day's stored
+  /// date string to `YYYY-MM-DD` first so legacy/non-ISO values still match the
+  /// holiday ISO dates.
+  List<Holiday> _holidaysForDay(int dayIdx) {
+    if (dayIdx >= _days.length) return const [];
+    final raw = _days[dayIdx].date;
+    if (raw.isEmpty) return const [];
+    final parsed = DateTime.tryParse(raw);
+    final iso = parsed != null ? _ymd(parsed) : raw;
+    return _holidays.where((h) => h.date == iso).toList();
+  }
+
+  static String _ymd(DateTime d) {
+    final dl = d.toLocal();
+    final mm = dl.month.toString().padLeft(2, '0');
+    final dd = dl.day.toString().padLeft(2, '0');
+    return '${dl.year}-$mm-$dd';
   }
 
   TripItinerary get _itin => widget.itinerary;
@@ -203,6 +303,63 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     ).showSnackBar(const SnackBar(content: Text('Stop removed')));
   }
 
+  /// Opens a bottom sheet listing nearby indoor alternatives for the outdoor
+  /// activity at `_days[dayIdx].activities[actIdx]`. Selecting one swaps it
+  /// into the day's plan (in-memory only — matches the existing edit flow).
+  Future<void> _openIndoorSwapSheet(int dayIdx, int actIdx) async {
+    final current = _days[dayIdx].activities[actIdx];
+
+    // Resolve a search center. Older saved stops (built when the Places API
+    // was rate-limited) have no lat/lng, so fall back to the quota-free
+    // Open-Meteo geocoder using the stop's area, then the trip destination.
+    double? lat = current.lat;
+    double? lng = current.lng;
+    if (lat == null || lng == null) {
+      final area =
+          current.location.isNotEmpty ? current.location : _itin.destination;
+      final coords = await _weatherSvc.geocode(area) ??
+          await _weatherSvc.geocode(_itin.destination);
+      if (!mounted) return;
+      if (coords == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text(
+                  'Cannot suggest alternatives — could not locate this stop.')),
+        );
+        return;
+      }
+      lat = coords.lat;
+      lng = coords.lng;
+    }
+
+    final replacement = await showModalBottomSheet<Activity>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _IndoorSwapSheet(
+        originalActivity: current,
+        searchLat: lat!,
+        searchLng: lng!,
+      ),
+    );
+
+    if (replacement != null && mounted) {
+      setState(() {
+        // Preserve the original scheduled time so the day's flow doesn't break.
+        _days[dayIdx].activities[actIdx] = replacement.copyWith(
+          time: current.time,
+          activityType: 'indoor',
+        );
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Swapped to ${replacement.title}.')),
+      );
+    }
+  }
+
   Future<void> _addStop(int dayIdx) async {
     final result = await showModalBottomSheet<Activity>(
       context: context,
@@ -234,7 +391,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         child: Column(
           children: [
             _buildHero(context),
-            if (_itin.weatherRain > 40) _buildRainAlert(),
+            if (_buildLiveRainAlert() != null) _buildLiveRainAlert()!,
             _buildTabBar(),
             Expanded(child: _buildTabContent()),
           ],
@@ -395,7 +552,19 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     );
   }
 
-  Widget _buildRainAlert() {
+  /// Returns a trip-level rain banner only when at least one day's rain
+  /// probability exceeds the warning threshold. Returns `null` otherwise so
+  /// the build() condition skips it entirely.
+  Widget? _buildLiveRainAlert() {
+    final rainyEntries = _dayRainProb.entries
+        .where((e) => (e.value ?? 0) >= _kRainWarnThreshold)
+        .toList();
+    if (rainyEntries.isEmpty) return null;
+
+    final dayLabels = rainyEntries
+        .map((e) => 'Day ${_days[e.key].day} (${(e.value!).round()}%)')
+        .join(', ');
+
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       padding: const EdgeInsets.all(12),
@@ -405,13 +574,27 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.umbrella, color: kAmber500, size: 16),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              '${_itin.weatherRain}% rain chance — pack a waterproof jacket!',
-              style: const TextStyle(color: kAmber800, fontSize: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Rain forecast on outdoor days',
+                  style: TextStyle(
+                      color: kAmber800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Heavy rain: $dayLabels — outdoor stops are flagged below.',
+                  style: const TextStyle(color: kAmber800, fontSize: 11),
+                ),
+              ],
             ),
           ),
         ],
@@ -539,6 +722,9 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               children: List.generate(_days.length, (i) {
                 final active = _selectedDay == i;
                 final d = _days[i];
+                final rain = _dayRainProb[i];
+                final rainy = rain != null && rain >= _kRainWarnThreshold;
+                final hasHoliday = _holidaysForDay(i).isNotEmpty;
                 return GestureDetector(
                   onTap: () => setState(() {
                     _selectedDay = i;
@@ -584,6 +770,19 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                             ),
                           ),
                         ],
+                        if (rainy) ...[
+                          const SizedBox(width: 6),
+                          Icon(Icons.water_drop,
+                              size: 11,
+                              color: active ? Colors.white : kAmber700),
+                        ],
+                        if (hasHoliday) ...[
+                          const SizedBox(width: 4),
+                          Text('🎉',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: active ? Colors.white : kSlate600)),
+                        ],
                       ],
                     ),
                   ),
@@ -591,16 +790,18 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               }),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          ..._buildDayInfoBanners(_selectedDay),
           // Activities
           ...List.generate(day.activities.length, (i) {
             final act = day.activities[i];
             final isActive = _activeActivity == i;
-            final transport = getActivityTransport(
-              'moderate',
-              _itin.stateId,
-              i,
-            );
+            final transport = getActivityTransport('moderate', _itin.stateId, i);
+            final dayRain = _dayRainProb[_selectedDay];
+            final isOutdoor = act.activityType == 'outdoor';
+            final showRainWarn = isOutdoor &&
+                dayRain != null &&
+                dayRain >= _kRainWarnThreshold;
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: GestureDetector(
@@ -750,10 +951,70 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                                     ),
                                   ),
                                 ),
+                              if (showRainWarn && !_editMode)
+                                Positioned(
+                                  bottom: 10, left: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: kAmber500,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.umbrella,
+                                            size: 11, color: Colors.white),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'RAIN ${dayRain.round()}%',
+                                          style: const TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.4,
+                                              color: Colors.white),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
                       ),
+                      if (showRainWarn)
+                        InkWell(
+                          onTap: () => _openIndoorSwapSheet(_selectedDay, i),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 8),
+                            decoration: const BoxDecoration(
+                              color: kAmber50,
+                              border: Border(
+                                  bottom: BorderSide(color: kAmber200)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.warning_amber_rounded,
+                                    size: 14, color: kAmber700),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Outdoor stop · ${dayRain.round()}% rain forecast — tap to find an indoor alternative.',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        color: kAmber800,
+                                        fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                                const Icon(Icons.swap_horiz,
+                                    size: 14, color: kAmber700),
+                              ],
+                            ),
+                          ),
+                        ),
                       Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
@@ -915,6 +1176,84 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
         ],
       ),
     );
+  }
+
+  /// Inline info banners shown above the day's activities — rain forecast for
+  /// the selected day, plus any public holidays that fall on that date.
+  List<Widget> _buildDayInfoBanners(int dayIdx) {
+    final banners = <Widget>[];
+
+    final rain = _dayRainProb[dayIdx];
+    if (rain != null && rain >= _kRainWarnThreshold) {
+      banners.add(Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: kAmber50,
+          border: Border.all(color: kAmber200),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.water_drop, color: kAmber500, size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${rain.round()}% rain forecast — outdoor stops are flagged below.',
+                style: const TextStyle(
+                    color: kAmber800,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
+      ));
+    }
+
+    final holidays = _holidaysForDay(dayIdx);
+    for (final h in holidays) {
+      final isFederal = h.scope == 'federal';
+      banners.add(Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isFederal ? kBlue50 : const Color(0xFFFFF1F2),
+          border: Border.all(
+              color: isFederal ? kBlue200 : const Color(0xFFFECDD3)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            const Text('🎉', style: TextStyle(fontSize: 16)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    h.name,
+                    style: TextStyle(
+                        color: isFederal ? kBlue800 : const Color(0xFF9F1239),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    isFederal
+                        ? 'Federal public holiday — expect crowds and altered hours.'
+                        : 'State holiday in ${_itin.stateId} — some venues may be closed.',
+                    style: const TextStyle(
+                        fontSize: 11, color: kSlate600, height: 1.35),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ));
+    }
+
+    return banners;
   }
 
   // ── Transport tab ──────────────────────────────────────────────────────────
@@ -1848,4 +2187,270 @@ class _AddStopSheetState extends State<_AddStopSheet> {
       ),
     );
   }
+}
+
+// ── Indoor swap sheet ────────────────────────────────────────────────────────
+
+/// Bottom sheet that fetches nearby places via Places API, keeps only ones
+/// classified as indoor, and lets the traveler swap a rain-flagged outdoor
+/// stop for the nearest indoor alternative.
+class _IndoorSwapSheet extends StatefulWidget {
+  final Activity originalActivity;
+
+  /// Search center for nearby alternatives. Falls back to a geocoded location
+  /// when [originalActivity] itself has no coordinates.
+  final double searchLat;
+  final double searchLng;
+
+  const _IndoorSwapSheet({
+    required this.originalActivity,
+    required this.searchLat,
+    required this.searchLng,
+  });
+
+  @override
+  State<_IndoorSwapSheet> createState() => _IndoorSwapSheetState();
+}
+
+class _IndoorSwapSheetState extends State<_IndoorSwapSheet> {
+  bool _loading = true;
+  String? _error;
+  List<_RankedAlt> _alternatives = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    final orig = widget.originalActivity;
+    final centerLat = widget.searchLat;
+    final centerLng = widget.searchLng;
+    try {
+      final results = await PlacesService()
+              .searchNearbyPlaces(centerLat, centerLng, radius: 5000) ??
+          const <Activity>[];
+
+      final ranked = <_RankedAlt>[];
+      for (final r in results) {
+        if (r.lat == null || r.lng == null) continue;
+        if (r.title.trim().toLowerCase() == orig.title.trim().toLowerCase()) {
+          continue;
+        }
+        final classified = classifyActivityType(
+          type: r.type,
+          title: r.title,
+          description: r.description,
+        );
+        if (classified != 'indoor') continue;
+
+        final km = _haversineKm(centerLat, centerLng, r.lat!, r.lng!);
+        ranked.add(_RankedAlt(activity: r, distanceKm: km));
+      }
+      ranked.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _alternatives = ranked.take(5).toList();
+          if (_alternatives.isEmpty) {
+            _error =
+                'No indoor alternatives found within 5 km. Try editing the day manually.';
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Could not load alternatives: $e';
+        });
+      }
+    }
+  }
+
+  static double _haversineKm(double lat1, double lng1, double lat2, double lng2) {
+    const earthKm = 6371.0;
+    double toRad(double v) => v * math.pi / 180.0;
+    final dLat = toRad(lat2 - lat1);
+    final dLng = toRad(lng2 - lng1);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(toRad(lat1)) *
+            math.cos(toRad(lat2)) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthKm * c;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orig = widget.originalActivity;
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: kAmber50,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.umbrella, color: kAmber700, size: 18),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Indoor alternatives',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: kSlate800),
+                    ),
+                    Text(
+                      'Nearest sheltered stops to ${orig.title}',
+                      style: const TextStyle(
+                          fontSize: 11, color: kSlate500),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_error != null && _alternatives.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text(
+                _error!,
+                style: const TextStyle(color: kSlate500, fontSize: 12),
+              ),
+            )
+          else
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _alternatives.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final r = _alternatives[i];
+                  final a = r.activity;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.pop(context, a),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: i == 0 ? kBlue50 : Colors.white,
+                        border: Border.all(
+                            color: i == 0 ? kBlue200 : kSlate200,
+                            width: i == 0 ? 1.4 : 1),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: activityTypeBg(a.type),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(Icons.home_work_outlined,
+                                size: 20, color: kSlate700),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        a.title,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: kSlate800),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (i == 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: kBlue600,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          'CLOSEST',
+                                          style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.5),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  a.location.isEmpty
+                                      ? '${r.distanceKm.toStringAsFixed(1)} km away'
+                                      : '${a.location} · ${r.distanceKm.toStringAsFixed(1)} km',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: kSlate500),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: kSlate400),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep original stop'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RankedAlt {
+  final Activity activity;
+  final double distanceKm;
+  const _RankedAlt({required this.activity, required this.distanceKm});
 }
