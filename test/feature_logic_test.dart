@@ -2,9 +2,10 @@
 //
 // These cover the pure functions behind the 7 tasks without needing a device,
 // Firebase, or API keys:
-//   - classifyActivityType        (3A: outdoor/indoor tagging)
-//   - DayForecast.isRainy          (3B: 60% rain threshold)
-//   - Holiday.appliesTo + data     (task 1: state-specific holidays)
+//   - classifyActivityType            (3A: outdoor/indoor tagging)
+//   - DayForecast.isRainy             (3B: 60% rain threshold)
+//   - MalaysiaHoliday / checkTripDates (task 1: public holidays on trip dates)
+//   - resolveStateId                  (task 1: destination → stateId)
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,24 +71,114 @@ void main() {
     });
   });
 
-  group('Holiday.appliesTo (task 1)', () {
-    test('federal holidays apply to every state, including unknown/null', () {
-      const h = Holiday(date: '2026-08-31', name: 'Merdeka', scope: 'federal');
-      expect(h.appliesTo('MY-JHR'), isTrue);
-      expect(h.appliesTo('MY-KUL'), isTrue);
-      expect(h.appliesTo(null), isTrue);
+  group('MalaysiaHoliday.fromJson (task 1)', () {
+    test('parses the standard API shape', () {
+      final h = MalaysiaHoliday.fromJson({
+        'name': 'Merdeka Day',
+        'date': '2026-08-31',
+        'type': 'public',
+        'state': 'MY-12',
+      });
+      expect(h.name, 'Merdeka Day');
+      expect(h.date, DateTime(2026, 8, 31));
+      expect(h.type, 'public');
+      expect(h.state, 'MY-12');
     });
 
-    test('state holidays apply only to their listed states', () {
-      const h = Holiday(
-        date: '2026-03-23',
-        name: "Sultan of Johor's Birthday",
-        scope: 'state',
-        states: ['MY-JHR'],
+    test('accepts the "holiday" key as a name alias', () {
+      final h = MalaysiaHoliday.fromJson({
+        'holiday': 'Wesak Day',
+        'date': '2026-05-31',
+      });
+      expect(h.name, 'Wesak Day');
+      expect(h.date, DateTime(2026, 5, 31));
+    });
+
+    test('defaults type to public and state to ALL when omitted', () {
+      final h = MalaysiaHoliday.fromJson({
+        'name': "New Year's Day",
+        'date': '2026-01-01',
+      });
+      expect(h.type, 'public');
+      expect(h.state, 'ALL');
+    });
+
+    test('an unparseable date does not throw', () {
+      expect(
+        () => MalaysiaHoliday.fromJson({'name': 'X', 'date': 'not-a-date'}),
+        returnsNormally,
       );
-      expect(h.appliesTo('MY-JHR'), isTrue);
-      expect(h.appliesTo('MY-KUL'), isFalse);
-      expect(h.appliesTo(null), isFalse);
+    });
+  });
+
+  group('HolidayCheckResult (task 1)', () {
+    test('empty result has no holiday and a null primary', () {
+      const r = HolidayCheckResult(matchedHolidays: []);
+      expect(r.hasHoliday, isFalse);
+      expect(r.primaryHoliday, isNull);
+    });
+
+    test('non-empty result exposes the first match as primary', () {
+      final first = MalaysiaHoliday(
+        name: 'Labour Day',
+        date: DateTime(2026, 5, 1),
+        type: 'public',
+        state: 'ALL',
+      );
+      final r = HolidayCheckResult(matchedHolidays: [
+        first,
+        MalaysiaHoliday(
+          name: 'Wesak Day',
+          date: DateTime(2026, 5, 31),
+          type: 'public',
+          state: 'ALL',
+        ),
+      ]);
+      expect(r.hasHoliday, isTrue);
+      expect(r.primaryHoliday, same(first));
+    });
+  });
+
+  group('HolidayService.checkTripDates (task 1)', () {
+    // checkTripDates hits a live API and falls back to bundled 2025/2026 data
+    // when offline, so these assertions test properties that hold for either
+    // source rather than an exact holiday list.
+
+    test('every matched holiday falls inside the trip range, sorted ascending',
+        () async {
+      final start = DateTime(2026, 1, 1);
+      final end = DateTime(2026, 1, 31);
+      final result = await HolidayService.checkTripDates(
+        destination: 'Kuala Lumpur',
+        startDate: start,
+        endDate: end,
+      );
+
+      DateTime? prev;
+      for (final h in result.matchedHolidays) {
+        final d = DateTime(h.date.year, h.date.month, h.date.day);
+        expect(d.isBefore(start), isFalse,
+            reason: '${h.name} (${h.date}) is before the range start');
+        expect(d.isAfter(end), isFalse,
+            reason: '${h.name} (${h.date}) is after the range end');
+        if (prev != null) {
+          expect(d.isBefore(prev), isFalse, reason: 'matches are not sorted');
+        }
+        prev = d;
+      }
+    });
+
+    test('finds New Year\'s Day when the range covers 1 Jan', () async {
+      final result = await HolidayService.checkTripDates(
+        destination: 'Kuala Lumpur',
+        startDate: DateTime(2026, 1, 1),
+        endDate: DateTime(2026, 1, 2),
+      );
+      expect(result.hasHoliday, isTrue);
+      expect(
+        result.matchedHolidays.any((h) => h.name.contains('New Year')),
+        isTrue,
+      );
     });
   });
 
@@ -113,72 +204,6 @@ void main() {
     test('unknown destination falls back to custom (federal-only)', () {
       expect(resolveStateId('Bali, Indonesia'), 'custom');
       expect(resolveStateId(''), 'custom');
-    });
-
-    test('every resolved stateId (except custom) maps to a known ISO code', () {
-      const samples = [
-        'Penang', 'Kuala Lumpur', 'Langkawi', 'Cameron Highlands',
-        'Kota Kinabalu', 'Kuching', 'Malacca', 'Johor Bahru', 'Ipoh',
-        'Seremban', 'Kangar', 'Kota Bharu', 'Kuala Terengganu', 'Putrajaya',
-      ];
-      for (final s in samples) {
-        final id = resolveStateId(s);
-        expect(id, isNot('custom'), reason: '"$s" should resolve');
-        expect(stateIdToIso.keys, contains(id),
-            reason: '"$s" → "$id" is not a known stateId');
-      }
-    });
-  });
-
-  group('curated national holiday data (task 1)', () {
-    test('2026 national holidays exist and include the well-known days', () {
-      final names2026 =
-          (federalHolidaysByYear[2026] ?? []).map((e) => e.name).toList();
-      expect(names2026, isNotEmpty);
-      expect(names2026, contains('Wesak Day'));
-      expect(names2026.any((n) => n.contains('Agong')), isTrue);
-      expect(names2026.any((n) => n.contains('Merdeka')), isTrue);
-    });
-
-    test('every national holiday has a parseable ISO date', () {
-      for (final entry in federalHolidaysByYear.entries) {
-        for (final h in entry.value) {
-          expect(DateTime.tryParse(h.date), isNotNull,
-              reason: '${h.name} has an unparseable date "${h.date}"');
-          expect(h.date.startsWith('${entry.key}'), isTrue,
-              reason: '${h.name} date "${h.date}" is not in year ${entry.key}');
-        }
-      }
-    });
-
-    test('a national holiday applies to every state (e.g. Johor Wesak)', () {
-      final wesak = (federalHolidaysByYear[2026] ?? [])
-          .firstWhere((e) => e.name == 'Wesak Day');
-      final h = Holiday(date: wesak.date, name: wesak.name, scope: 'federal');
-      expect(h.appliesTo('MY-JHR'), isTrue);
-      expect(h.date, '2026-05-31');
-    });
-  });
-
-  group('curated state holiday data integrity (task 1)', () {
-    test('all 16 Malaysian states/territories are mapped to ISO codes', () {
-      expect(stateIdToIso.length, 16);
-    });
-
-    test('every curated holiday references a known ISO state code', () {
-      final knownCodes = stateIdToIso.values.toSet();
-      for (final entry in stateHolidaysByYear.entries) {
-        for (final holiday in entry.value) {
-          expect(holiday.states, isNotEmpty,
-              reason: '${holiday.name} (${holiday.date}) has no states');
-          for (final code in holiday.states) {
-            expect(knownCodes, contains(code),
-                reason: '${holiday.name} references unknown code $code');
-          }
-          expect(DateTime.tryParse(holiday.date), isNotNull,
-              reason: '${holiday.name} has an unparseable date "${holiday.date}"');
-        }
-      }
     });
   });
 }
