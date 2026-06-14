@@ -264,6 +264,32 @@ class _RouteMapViewState extends State<_RouteMapView> {
       );
     }
 
+    // Build markers for prayer stops (masjid / surau)
+    if (provider.showPrayerStops) {
+      final prayerStops = provider.prayerStops;
+      for (int i = 0; i < prayerStops.length; i++) {
+        final a = prayerStops[i];
+        if (a.lat == null || a.lng == null) continue;
+        final key = 'prayer-$i';
+        markers.add(
+          Marker(
+            markerId: MarkerId(key),
+            position: LatLng(a.lat!, a.lng!),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueGreen,
+            ),
+            alpha: 0.9,
+            zIndex: -0.5,
+            onTap: () {
+              _markerTapped = true;
+              context.read<MapProvider>().selectPlace(a);
+              _showPlaceSheet(context, provider, a);
+            },
+          ),
+        );
+      }
+    }
+
     final firstWithCoords = activities.firstWhere(
       (a) => a.lat != null && a.lng != null,
       orElse: () => activities.first,
@@ -465,6 +491,65 @@ class _RouteMapViewState extends State<_RouteMapView> {
                 ),
               ),
             ),
+          // ── Prayer stops toggle FAB ──
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 56, right: 12),
+                child: Tooltip(
+                  message: provider.showPrayerStops
+                      ? 'Hide masjid / surau'
+                      : 'Show nearby masjid / surau',
+                  child: GestureDetector(
+                    onTap: () => context
+                        .read<MapProvider>()
+                        .togglePrayerStops(activities),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: provider.showPrayerStops
+                            ? kGreen600
+                            : Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: provider.isLoadingPrayerStops
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: kGreen600,
+                                ),
+                              )
+                            : Text(
+                                '\u262a',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  color: provider.showPrayerStops
+                                      ? Colors.white
+                                      : kGreen600,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+
         ],
       ),
     );
