@@ -229,8 +229,41 @@ class AuthService extends ChangeNotifier {
   }
 
   /// Whether [uid] has been deleted/blocked by an admin (see [adminDeleteUser]).
+  ///
+  /// Fail-safe: if the tombstone read errors, return false and let the caller
+  /// fall through to the profile check (a deleted user has no profile doc, so
+  /// they are still blocked — just with the generic "not available" message).
   Future<bool> isAccountDeleted(String uid) async {
-    final doc = await _firestore.collection('deletedUsers').doc(uid).get();
-    return doc.exists;
+    try {
+      final doc = await _firestore.collection('deletedUsers').doc(uid).get();
+      return doc.exists;
+    } catch (e) {
+      debugPrint('isAccountDeleted check failed: $e');
+      return false;
+    }
   }
+
+  /// Single decision point for "can this signed-in user enter the app?".
+  ///
+  /// Used by `AuthWrapper` as the sole gatekeeper so the login screen doesn't
+  /// race it (competing sign-outs were making block messages flash past).
+  Future<AccessResult> resolveAccess(String uid) async {
+    if (await isAccountDeleted(uid)) {
+      return const AccessResult(AccessStatus.deleted);
+    }
+    final profile = await getCurrentUserProfile(uid);
+    if (profile == null) return const AccessResult(AccessStatus.missing);
+    if (profile.isSuspended) {
+      return AccessResult(AccessStatus.suspended, profile);
+    }
+    return AccessResult(AccessStatus.ok, profile);
+  }
+}
+
+enum AccessStatus { ok, suspended, deleted, missing }
+
+class AccessResult {
+  final AccessStatus status;
+  final AppUser? user;
+  const AccessResult(this.status, [this.user]);
 }

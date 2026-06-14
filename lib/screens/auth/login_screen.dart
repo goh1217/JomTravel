@@ -1,13 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_error_messages.dart';
 import '../../services/auth_service.dart';
-import '../traveler/traveler_home_screen.dart';
-import '../business/business_dashboard_screen.dart';
-import '../admin/admin_dashboard_screen.dart';
 import 'traveler_register_screen.dart';
 import 'business_register_screen.dart';
 
@@ -61,69 +57,10 @@ class _LoginScreenState extends State<LoginScreen>
     try {
       final authService = Provider.of<AuthService>(context, listen: false);
       await authService.login(_emailController.text, _passwordController.text);
-
-      if (mounted) {
-        final user = FirebaseAuth.instance.currentUser;
-        if (user != null) {
-          // Blocked by an admin delete — credential survives but access is denied.
-          if (await authService.isAccountDeleted(user.uid)) {
-            await FirebaseAuth.instance.signOut();
-            if (mounted) {
-              _showSnackBar(
-                'This account has been removed by an administrator.',
-              );
-            }
-            return;
-          }
-
-          final userProfile = await authService.getCurrentUserProfile(user.uid);
-
-          if (userProfile != null) {
-            authService.setUser(userProfile);
-
-            if (userProfile.isSuspended) {
-              await FirebaseAuth.instance.signOut();
-              if (mounted) {
-                _showSnackBar(
-                  'Your account has been suspended. Contact support.',
-                );
-              }
-              return;
-            }
-
-            if (mounted) {
-              if (userProfile.role == 'traveler') {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (_) => const TravelerHomeScreen()),
-                  (route) => false,
-                );
-              } else if (userProfile.role == 'business_owner') {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const BusinessDashboardScreen(),
-                  ),
-                  (route) => false,
-                );
-              } else if (userProfile.role == 'admin') {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const AdminDashboardScreen(),
-                  ),
-                  (route) => false,
-                );
-              }
-            }
-          } else {
-            if (mounted) {
-              _showSnackBar('User profile not found. Please contact support.');
-              await FirebaseAuth.instance.signOut();
-            }
-          }
-        }
-      }
+      // On success the auth state changes and AuthWrapper — the single
+      // gatekeeper — routes the user or shows the blocked screen. Nothing else
+      // to do here (doing it here too was racing AuthWrapper and flashing the
+      // message away).
     } catch (e) {
       if (mounted) _showSnackBar(authErrorMessage(e));
     } finally {
