@@ -1,188 +1,190 @@
-import 'dart:convert';
+/// holiday_service.dart
+/// Task 1: Integrate sabah-holiday.dydxsoft.my API (with local fallback)
+/// Task 2: Check if travel dates match a holiday
 
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../data/my_state_holidays.dart';
-
-/// One resolved Malaysian public holiday.
-class Holiday {
-  /// ISO date `YYYY-MM-DD` (Asia/Kuala_Lumpur).
-  final String date;
-
-  /// Display name (e.g. "Hari Raya Aidilfitri").
+class MalaysiaHoliday {
   final String name;
+  final DateTime date;
+  final String type;
+  final String state;
 
-  /// `'federal'` if observed nationwide, `'state'` for state-only days.
-  final String scope;
-
-  /// ISO state codes the holiday applies to. Empty list when [scope] is
-  /// `'federal'` (federal holidays are implicitly all-states).
-  final List<String> states;
-
-  const Holiday({
-    required this.date,
+  const MalaysiaHoliday({
     required this.name,
-    required this.scope,
-    this.states = const [],
+    required this.date,
+    required this.type,
+    required this.state,
   });
 
-  bool appliesTo(String? isoStateCode) {
-    if (scope == 'federal') return true;
-    if (isoStateCode == null) return false;
-    return states.contains(isoStateCode);
+  factory MalaysiaHoliday.fromJson(Map<String, dynamic> json) {
+    DateTime parsedDate = DateTime.now();
+    try {
+      parsedDate = DateTime.parse(json['date'] as String? ?? '');
+    } catch (_) {}
+    return MalaysiaHoliday(
+      name: json['name'] as String? ?? json['holiday'] as String? ?? '',
+      date: parsedDate,
+      type: json['type'] as String? ?? 'public',
+      state: json['state'] as String? ?? 'ALL',
+    );
   }
 }
 
-/// Fetches Malaysian public holidays for a given year and filters them down to
-/// federal + state-specific entries relevant to the traveller's stateId.
-///
-/// Federal/national holidays come from the free Nager.Date API:
-///   GET https://date.nager.at/api/v3/PublicHolidays/{year}/MY
-///
-/// State-specific observances (Sultan birthdays, Thaipusam, etc.) come from
-/// the curated [stateHolidaysByYear] map.
+class HolidayCheckResult {
+  final List<MalaysiaHoliday> matchedHolidays;
+  MalaysiaHoliday? get primaryHoliday =>
+      matchedHolidays.isEmpty ? null : matchedHolidays.first;
+  bool get hasHoliday => matchedHolidays.isNotEmpty;
+  const HolidayCheckResult({required this.matchedHolidays});
+}
+
 class HolidayService {
-  static const _base = 'https://date.nager.at/api/v3/PublicHolidays';
+  static const _baseUrl = 'https://sabah-holiday.dydxsoft.my/api';
 
-  /// Cached per year so a multi-day trip only fires one request.
-  final Map<int, List<Holiday>> _cache = {};
+  static const Map<String, String> _stateCodeMap = {
+    'johor': 'MY-01', 'kedah': 'MY-02', 'kelantan': 'MY-03',
+    'melaka': 'MY-04', 'malacca': 'MY-04', 'ns': 'MY-05',
+    'negeri sembilan': 'MY-05', 'pahang': 'MY-06', 'penang': 'MY-07',
+    'pulau pinang': 'MY-07', 'perak': 'MY-08', 'perlis': 'MY-09',
+    'selangor': 'MY-10', 'terengganu': 'MY-11', 'sabah': 'MY-12',
+    'sarawak': 'MY-13', 'kl': 'MY-14', 'kuala lumpur': 'MY-14',
+    'labuan': 'MY-15', 'putrajaya': 'MY-16',
+  };
 
-  /// Returns every holiday (federal + state) for [year]. Caller filters by
-  /// [appliesTo] when rendering per-state UI.
-  Future<List<Holiday>> fetchYear(int year) async {
-    final cached = _cache[year];
-    if (cached != null) return cached;
+  static final Map<String, List<MalaysiaHoliday>> _cache = {};
 
-    final federal = await _fetchFederal(year);
-    final state = _localState(year);
+  // ── Local fallback: Malaysia public holidays 2025 & 2026 ──────────────────
+  static final List<Map<String, String>> _localHolidays = [
+    // 2025
+    {'date': '2025-01-01', 'name': "New Year's Day", 'type': 'public'},
+    {'date': '2025-01-29', 'name': 'Chinese New Year', 'type': 'public'},
+    {'date': '2025-01-30', 'name': 'Chinese New Year Holiday', 'type': 'public'},
+    {'date': '2025-02-01', 'name': "Federal Territory Day", 'type': 'public'},
+    {'date': '2025-03-30', 'name': 'Hari Raya Aidilfitri', 'type': 'public'},
+    {'date': '2025-03-31', 'name': 'Hari Raya Aidilfitri Holiday', 'type': 'public'},
+    {'date': '2025-04-18', 'name': 'Good Friday', 'type': 'public'},
+    {'date': '2025-05-01', 'name': 'Labour Day', 'type': 'public'},
+    {'date': '2025-05-12', 'name': 'Wesak Day', 'type': 'public'},
+    {'date': '2025-06-02', 'name': "Yang di-Pertuan Agong's Birthday", 'type': 'public'},
+    {'date': '2025-06-06', 'name': 'Hari Raya Aidiladha', 'type': 'public'},
+    {'date': '2025-06-26', 'name': 'Awal Muharram', 'type': 'public'},
+    {'date': '2025-08-31', 'name': 'Merdeka Day', 'type': 'public'},
+    {'date': '2025-09-04', 'name': "Prophet Muhammad's Birthday", 'type': 'public'},
+    {'date': '2025-09-16', 'name': 'Malaysia Day', 'type': 'public'},
+    {'date': '2025-10-20', 'name': 'Deepavali', 'type': 'public'},
+    {'date': '2025-12-25', 'name': 'Christmas Day', 'type': 'public'},
+    // 2026
+    {'date': '2026-01-01', 'name': "New Year's Day", 'type': 'public'},
+    {'date': '2026-01-17', 'name': 'Thaipusam', 'type': 'public'},
+    {'date': '2026-02-17', 'name': 'Chinese New Year', 'type': 'public'},
+    {'date': '2026-02-18', 'name': 'Chinese New Year Holiday', 'type': 'public'},
+    {'date': '2026-02-01', 'name': 'Federal Territory Day', 'type': 'public'},
+    {'date': '2026-03-20', 'name': 'Hari Raya Aidilfitri', 'type': 'public'},
+    {'date': '2026-03-21', 'name': 'Hari Raya Aidilfitri Holiday', 'type': 'public'},
+    {'date': '2026-05-01', 'name': 'Labour Day', 'type': 'public'},
+    {'date': '2026-05-31', 'name': 'Wesak Day', 'type': 'public'},
+    {'date': '2026-05-27', 'name': 'Hari Raya Aidiladha', 'type': 'public'},
+    {'date': '2026-06-01', 'name': "Yang di-Pertuan Agong's Birthday", 'type': 'public'},
+    {'date': '2026-06-16', 'name': 'Awal Muharram', 'type': 'public'},
+    {'date': '2026-08-24', 'name': "Prophet Muhammad's Birthday", 'type': 'public'},
+    {'date': '2026-08-31', 'name': 'Merdeka Day', 'type': 'public'},
+    {'date': '2026-09-16', 'name': 'Malaysia Day', 'type': 'public'},
+    {'date': '2026-11-08', 'name': 'Deepavali', 'type': 'public'},
+    {'date': '2026-12-25', 'name': 'Christmas Day', 'type': 'public'},
+  ];
 
-    // Dedupe by date + normalized name so a curated state entry never appears
-    // twice if it overlaps a federal one returned by Nager.
-    final seen = <String>{};
-    final merged = <Holiday>[];
-    for (final h in [...federal, ...state]) {
-      final key = '${h.date}|${h.name.trim().toLowerCase()}';
-      if (seen.add(key)) merged.add(h);
-    }
-    _cache[year] = merged;
-    return merged;
-  }
-
-  /// Returns the holidays that overlap [start]..[end] inclusive and apply to
-  /// the supplied app-level [stateId] (e.g. `'kuala-lumpur'`). Multi-year
-  /// ranges fan out into per-year fetches.
-  Future<List<Holiday>> holidaysInRange({
-    required DateTime start,
-    required DateTime end,
-    required String stateId,
+  /// Task 1: Fetch holiday list — tries API first, falls back to local data.
+  static Future<List<MalaysiaHoliday>> fetchHolidays({
+    required String stateCode,
+    required int year,
   }) async {
-    final iso = stateIdToIso[stateId];
-    final years = <int>{};
-    for (var d = DateTime(start.year, start.month, start.day);
-        !d.isAfter(end);
-        d = d.add(const Duration(days: 1))) {
-      years.add(d.year);
-    }
+    final cacheKey = '$stateCode-$year';
+    if (_cache.containsKey(cacheKey)) return _cache[cacheKey]!;
 
-    final all = <Holiday>[];
-    for (final y in years) {
-      all.addAll(await fetchYear(y));
-    }
+    // Try API first
+    final urls = [
+      '$_baseUrl/holidays?state=$stateCode&year=$year',
+      '$_baseUrl/holidays?year=$year',
+    ];
 
-    final startIso = _ymd(start);
-    final endIso = _ymd(end);
-    return all
-        .where((h) => h.date.compareTo(startIso) >= 0 &&
-            h.date.compareTo(endIso) <= 0)
-        .where((h) => h.appliesTo(iso))
-        .toList();
-  }
+    for (final url in urls) {
+      try {
+        debugPrint('[HolidayService] Fetching: $url');
+        final response = await http
+            .get(Uri.parse(url))
+            .timeout(const Duration(seconds: 8));
 
-  // ── Internal ───────────────────────────────────────────────────────────────
+        if (response.statusCode == 200) {
+          final body = jsonDecode(response.body);
+          List<dynamic> raw = [];
+          if (body is List) {
+            raw = body;
+          } else if (body is Map) {
+            raw = (body['holidays'] ?? body['data'] ?? body['results'] ?? []) as List;
+          }
 
-  /// National holidays = curated list (primary, since Nager has no MY data)
-  /// merged with whatever Nager returns (best-effort, in case coverage lands
-  /// later). Overlaps are deduped by the caller in [fetchYear].
-  Future<List<Holiday>> _fetchFederal(int year) async {
-    final curated = (federalHolidaysByYear[year] ?? const [])
-        .map((e) => Holiday(date: e.date, name: e.name, scope: 'federal'))
-        .toList();
-    if (curated.isEmpty) {
-      debugPrint(
-          '[HolidayService] No curated national holidays for $year — refresh '
-          'federalHolidaysByYear in lib/data/my_state_holidays.dart.');
-    }
-    final remote = await _fetchNagerFederal(year);
-    return [...curated, ...remote];
-  }
+          final holidays = raw
+              .map((e) => MalaysiaHoliday.fromJson(e as Map<String, dynamic>))
+              .where((h) => h.name.isNotEmpty)
+              .toList();
 
-  Future<List<Holiday>> _fetchNagerFederal(int year) async {
-    final uri = Uri.parse('$_base/$year/MY');
-    try {
-      final resp = await http.get(uri);
-      if (resp.statusCode != 200) {
-        // 204 = Nager has no Malaysia data (expected); curated list covers it.
-        debugPrint('[HolidayService] Nager.Date HTTP ${resp.statusCode} '
-            '(using curated national list)');
-        return [];
+          if (holidays.isNotEmpty) {
+            _cache[cacheKey] = holidays;
+            debugPrint('[HolidayService] API: ${holidays.length} holidays');
+            return holidays;
+          }
+        }
+      } catch (e) {
+        debugPrint('[HolidayService] API error: $e');
       }
-      final list = jsonDecode(resp.body) as List<dynamic>;
-      return list
-          .map((raw) {
-            final m = raw as Map<String, dynamic>;
-            final global = m['global'] as bool? ?? true;
-            final counties =
-                (m['counties'] as List?)?.cast<String>() ?? const [];
-            // Only nationwide days are surfaced as federal. State-specific
-            // entries (global:false WITH a county breakdown) are dropped here
-            // and owned by the curated [stateHolidaysByYear] list instead —
-            // Nager's MY county codes are numeric ISO (MY-01) and don't match
-            // our alpha stateId mapping, and treating them as federal would
-            // wrongly flag the holiday for all 16 states. Ambiguous entries
-            // (global:false but no counties) stay federal to be safe.
-            if (!global && counties.isNotEmpty) return null;
-            return Holiday(
-              date: (m['date'] as String?) ?? '',
-              name: (m['localName'] as String?) ??
-                  (m['name'] as String?) ??
-                  'Public Holiday',
-              scope: 'federal',
-            );
-          })
-          .whereType<Holiday>()
-          .where((h) => h.date.isNotEmpty)
-          .toList();
-    } catch (e) {
-      debugPrint('[HolidayService] _fetchNagerFederal exception: $e');
-      return [];
     }
-  }
 
-  List<Holiday> _localState(int year) {
-    final entries = stateHolidaysByYear[year];
-    if (entries == null) {
-      // State-specific birthdays/observances are curated per year and must be
-      // refreshed from the gazette. Surface the gap instead of failing silently.
-      debugPrint(
-          '[HolidayService] No curated state holidays for $year — refresh '
-          'stateHolidaysByYear in lib/data/my_state_holidays.dart.');
-      return const [];
-    }
-    return entries
-        .map((e) => Holiday(
-              date: e.date,
-              name: e.name,
-              scope: 'state',
-              states: e.states,
-            ))
+    // Fallback to local hardcoded data
+    debugPrint('[HolidayService] Using local fallback for $year');
+    final fallback = _localHolidays
+        .where((h) => h['date']!.startsWith('$year'))
+        .map((h) => MalaysiaHoliday.fromJson(h))
         .toList();
+
+    _cache[cacheKey] = fallback;
+    return fallback;
   }
 
-  static String _ymd(DateTime d) {
-    final dl = d.toLocal();
-    final mm = dl.month.toString().padLeft(2, '0');
-    final dd = dl.day.toString().padLeft(2, '0');
-    return '${dl.year}-$mm-$dd';
+  /// Task 2: Check if any travel date matches a holiday.
+  static Future<HolidayCheckResult> checkTripDates({
+    required String destination,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    final stateCode = _extractStateCode(destination);
+    final years = <int>{startDate.year, endDate.year};
+
+    final allHolidays = <MalaysiaHoliday>[];
+    for (final year in years) {
+      final h = await fetchHolidays(stateCode: stateCode, year: year);
+      allHolidays.addAll(h);
+    }
+
+    final matched = allHolidays.where((h) {
+      // Compare date only (ignore time)
+      final hDate = DateTime(h.date.year, h.date.month, h.date.day);
+      final start = DateTime(startDate.year, startDate.month, startDate.day);
+      final end = DateTime(endDate.year, endDate.month, endDate.day);
+      return !hDate.isBefore(start) && !hDate.isAfter(end);
+    }).toList();
+
+    matched.sort((a, b) => a.date.compareTo(b.date));
+    return HolidayCheckResult(matchedHolidays: matched);
+  }
+
+  static String _extractStateCode(String destination) {
+    final lower = destination.toLowerCase();
+    for (final entry in _stateCodeMap.entries) {
+      if (lower.contains(entry.key)) return entry.value;
+    }
+    return 'MY-14';
   }
 }
