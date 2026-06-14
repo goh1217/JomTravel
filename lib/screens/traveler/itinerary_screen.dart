@@ -42,14 +42,13 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
   // ── Weather + holiday integration (PR B) ──────────────────────────────────
   final WeatherService _weatherSvc = WeatherService();
-  final HolidayService _holidaySvc = HolidayService();
 
   /// Day index (matches `_days`) → max precipitation probability (0–100).
   /// Absent key means "no forecast" (date out of range or fetch failed).
   final Map<int, double?> _dayRainProb = {};
 
-  /// Holidays applicable to this trip's date range + state.
-  List<Holiday> _holidays = [];
+  /// Holidays that fall inside this trip's date range (main's API).
+  List<MalaysiaHoliday> _holidays = [];
 
   static const _tabs = ['Itinerary', 'Transport', 'Docs', 'Packing'];
 
@@ -100,16 +99,17 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
       if (lat != null) break;
     }
 
-    // Holidays don't need lat/lng, just dates + stateId.
+    // Holidays don't need lat/lng, just the destination + date range. The
+    // service resolves the state from the destination string internally.
     final tripStart = dates.values.reduce((a, b) => a.isBefore(b) ? a : b);
     final tripEnd = dates.values.reduce((a, b) => a.isAfter(b) ? a : b);
     try {
-      final holidays = await _holidaySvc.holidaysInRange(
-        start: tripStart,
-        end: tripEnd,
-        stateId: _itin.stateId,
+      final result = await HolidayService.checkTripDates(
+        destination: _itin.destination,
+        startDate: tripStart,
+        endDate: tripEnd,
       );
-      if (mounted) setState(() => _holidays = holidays);
+      if (mounted) setState(() => _holidays = result.matchedHolidays);
     } catch (_) {/* silent */}
 
     // Quota-free fallback: when no activity carried Places coordinates (e.g.
@@ -138,16 +138,16 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     } catch (_) {/* silent */}
   }
 
-  /// Holidays whose date matches `_days[dayIdx]`. Normalizes the day's stored
-  /// date string to `YYYY-MM-DD` first so legacy/non-ISO values still match the
-  /// holiday ISO dates.
-  List<Holiday> _holidaysForDay(int dayIdx) {
+  /// Holidays whose date matches `_days[dayIdx]`. Normalizes both the day's
+  /// stored date string and the holiday's `DateTime` to `YYYY-MM-DD` so
+  /// legacy/non-ISO values still match.
+  List<MalaysiaHoliday> _holidaysForDay(int dayIdx) {
     if (dayIdx >= _days.length) return const [];
     final raw = _days[dayIdx].date;
     if (raw.isEmpty) return const [];
     final parsed = DateTime.tryParse(raw);
     final iso = parsed != null ? _ymd(parsed) : raw;
-    return _holidays.where((h) => h.date == iso).toList();
+    return _holidays.where((h) => _ymd(h.date) == iso).toList();
   }
 
   static String _ymd(DateTime d) {
@@ -1213,14 +1213,17 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
     final holidays = _holidaysForDay(dayIdx);
     for (final h in holidays) {
-      final isFederal = h.scope == 'federal';
+      // Main's API marks nationwide days with state 'ALL' (or empty); anything
+      // else is a state-specific observance.
+      final isNational =
+          h.state.isEmpty || h.state.toUpperCase() == 'ALL';
       banners.add(Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isFederal ? kBlue50 : const Color(0xFFFFF1F2),
+          color: isNational ? kBlue50 : const Color(0xFFFFF1F2),
           border: Border.all(
-              color: isFederal ? kBlue200 : const Color(0xFFFECDD3)),
+              color: isNational ? kBlue200 : const Color(0xFFFECDD3)),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -1234,13 +1237,13 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                   Text(
                     h.name,
                     style: TextStyle(
-                        color: isFederal ? kBlue800 : const Color(0xFF9F1239),
+                        color: isNational ? kBlue800 : const Color(0xFF9F1239),
                         fontSize: 12,
                         fontWeight: FontWeight.w600),
                   ),
                   Text(
-                    isFederal
-                        ? 'Federal public holiday — expect crowds and altered hours.'
+                    isNational
+                        ? 'Public holiday — expect crowds and altered hours.'
                         : 'State holiday in ${_itin.stateId} — some venues may be closed.',
                     style: const TextStyle(
                         fontSize: 11, color: kSlate600, height: 1.35),
