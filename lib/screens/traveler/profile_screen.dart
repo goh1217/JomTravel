@@ -24,19 +24,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _selectedDiet = 'Halal';
   String _budget = 'moderate';
   String _pace = 'balanced';
-  final List<String> _interests = ['Food & Hawker', 'Heritage & Culture', 'Nature'];
+  final List<String> _interests = [
+    'Food & Hawker',
+    'Heritage & Culture',
+    'Nature',
+  ];
 
   String? _expandedSection;
   bool _saving = false;
   bool _saved = false;
 
   static const _nationalities = [
-    'Malaysian', 'Indonesian', 'Singaporean', 'Thai', 'Chinese', 'Indian',
-    'British', 'American', 'Australian', 'Japanese', 'Korean', 'Filipino',
-    'Vietnamese', 'Bangladeshi', 'Pakistani', 'Arab', 'French', 'German', 'Other',
+    'Malaysian',
+    'Indonesian',
+    'Singaporean',
+    'Thai',
+    'Chinese',
+    'Indian',
+    'British',
+    'American',
+    'Australian',
+    'Japanese',
+    'Korean',
+    'Filipino',
+    'Vietnamese',
+    'Bangladeshi',
+    'Pakistani',
+    'Arab',
+    'French',
+    'German',
+    'Other',
   ];
 
-  static const _dietOptions = ['Halal', 'Vegetarian', 'Vegan', 'Gluten-Free', 'None'];
+  static const _dietOptions = [
+    'Halal',
+    'Vegetarian',
+    'Vegan',
+    'Gluten-Free',
+    'None',
+  ];
 
   static const _interestOptions = [
     {'label': 'Nature', 'emoji': '🌿'},
@@ -49,8 +75,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     {'label': 'Relaxation', 'emoji': '🧘'},
   ];
 
-
-
   @override
   void initState() {
     super.initState();
@@ -59,7 +83,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _hometownCtrl = TextEditingController(text: 'Kuala Lumpur');
     _selectedNationality = user?.nationality ?? 'Malaysian';
     final rawDiet = user?.dietaryPreference ?? 'None';
-    _selectedDiet = rawDiet == 'No Restrictions' ? 'None' : (_dietOptions.contains(rawDiet) ? rawDiet : 'None');
+    _selectedDiet = rawDiet == 'No Restrictions'
+        ? 'None'
+        : (_dietOptions.contains(rawDiet) ? rawDiet : 'None');
   }
 
   @override
@@ -78,7 +104,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final auth = Provider.of<AuthService>(context, listen: false);
       await auth.updateTravelerProfile(
-          _nameCtrl.text.trim(), _selectedNationality, _selectedDiet);
+        _nameCtrl.text.trim(),
+        _selectedNationality,
+        _selectedDiet,
+      );
       setState(() => _saved = true);
       Future.delayed(const Duration(seconds: 2), () {
         if (mounted) setState(() => _saved = false);
@@ -94,15 +123,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = Provider.of<AuthService>(context, listen: false);
     await auth.logout();
     if (mounted) {
-      Navigator.pushAndRemoveUntil(context,
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false);
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
     }
   }
 
   void _showSnack(String msg) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   void _toggleSection(String key) =>
@@ -111,7 +141,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = Provider.of<AuthService>(context).currentUser;
-    final name = _nameCtrl.text.isNotEmpty ? _nameCtrl.text : (user?.name ?? 'Traveler');
+    final name = _nameCtrl.text.isNotEmpty
+        ? _nameCtrl.text
+        : (user?.name ?? 'Traveler');
 
     return Scaffold(
       backgroundColor: kSlate50,
@@ -190,8 +222,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Your Profile',
-                  style: TextStyle(color: kSlate400, fontSize: 12)),
+              const Text(
+                'Your Profile',
+                style: TextStyle(color: kSlate400, fontSize: 12),
+              ),
               Container(
                 width: 32,
                 height: 32,
@@ -199,7 +233,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: Colors.white.withAlpha(25),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.settings, size: 15, color: Colors.white54),
+                child: const Icon(
+                  Icons.settings,
+                  size: 15,
+                  color: Colors.white54,
+                ),
               ),
             ],
           ),
@@ -221,27 +259,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold)),
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(email,
-                      style: const TextStyle(color: kSlate400, fontSize: 12)),
+                  Text(
+                    email,
+                    style: const TextStyle(color: kSlate400, fontSize: 12),
+                  ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.location_on, size: 11, color: Color(0xFF60A5FA)),
+                      const Icon(
+                        Icons.location_on,
+                        size: 11,
+                        color: Color(0xFF60A5FA),
+                      ),
                       const SizedBox(width: 3),
-                      const Text('Kuala Lumpur',
-                          style: TextStyle(color: kSlate400, fontSize: 11)),
+                      const Text(
+                        'Kuala Lumpur',
+                        style: TextStyle(color: kSlate400, fontSize: 11),
+                      ),
                       const SizedBox(width: 10),
-                      const Text('🇲🇾',
-                          style: TextStyle(fontSize: 12)),
+                      const Text('🇲🇾', style: TextStyle(fontSize: 12)),
                       const SizedBox(width: 3),
-                      Text(_selectedNationality,
-                          style: const TextStyle(color: kSlate500, fontSize: 11)),
+                      Text(
+                        _selectedNationality,
+                        style: const TextStyle(color: kSlate500, fontSize: 11),
+                      ),
                     ],
                   ),
                 ],
@@ -265,34 +315,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Row(
       children: stats
-          .map((s) => Expanded(
-                child: Container(
-                  margin: EdgeInsets.only(
-                      right: s == stats.last ? 0 : 8),
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: kSlate100),
-                    boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 4)],
-                  ),
-                  child: Column(
-                    children: [
-                      Text(s['icon']!, style: const TextStyle(fontSize: 16)),
-                      const SizedBox(height: 3),
-                      Text(s['value']!,
-                          style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: kSlate800)),
-                      Text(s['label']!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              fontSize: 9, color: kSlate400)),
-                    ],
-                  ),
+          .map(
+            (s) => Expanded(
+              child: Container(
+                margin: EdgeInsets.only(right: s == stats.last ? 0 : 8),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 4,
                 ),
-              ))
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: kSlate100),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x0A000000), blurRadius: 4),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    Text(s['icon']!, style: const TextStyle(fontSize: 16)),
+                    const SizedBox(height: 3),
+                    Text(
+                      s['value']!,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: kSlate800,
+                      ),
+                    ),
+                    Text(
+                      s['label']!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 9, color: kSlate400),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
           .toList(),
     );
   }
@@ -318,11 +378,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Text('🗺️', style: TextStyle(fontSize: 16)),
               SizedBox(width: 8),
-              Text('Malaysia States Explored',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: kSlate800)),
+              Text(
+                'Malaysia States Explored',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: kSlate800,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -330,33 +393,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
             spacing: 8,
             runSpacing: 8,
             children: explored
-                .map((s) => Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: kBlue50,
-                        border: Border.all(color: kBlue200),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(s['emoji']!,
-                              style: const TextStyle(fontSize: 12)),
-                    const SizedBox(width: 4),
-                          Text(s['name']!,
-                              style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: kBlue700)),
-                        ],
-                      ),
-                    ))
+                .map(
+                  (s) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: kBlue50,
+                      border: Border.all(color: kBlue200),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(s['emoji']!, style: const TextStyle(fontSize: 12)),
+                        const SizedBox(width: 4),
+                        Text(
+                          s['name']!,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: kBlue700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
                 .toList(),
           ),
           const SizedBox(height: 8),
-          const Text('9 more states to explore! 🇲🇾',
-              style: TextStyle(fontSize: 10, color: kSlate400)),
+          const Text(
+            '9 more states to explore! 🇲🇾',
+            style: TextStyle(fontSize: 10, color: kSlate400),
+          ),
         ],
       ),
     );
@@ -375,29 +446,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Icon(Icons.history, color: kBlue600, size: 16),
               const SizedBox(width: 8),
               const Expanded(
-                child: Text('Recent Malaysia Trips',
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: kSlate800)),
+                child: Text(
+                  'Recent Malaysia Trips',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: kSlate800,
+                  ),
+                ),
               ),
               GestureDetector(
                 onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const MyTripsScreen())),
-                child: const Text('See All',
-                    style: TextStyle(
-                        color: kBlue600,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
+                  context,
+                  MaterialPageRoute(builder: (_) => const MyTripsScreen()),
+                ),
+                child: const Text(
+                  'See All',
+                  style: TextStyle(
+                    color: kBlue600,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           if (uid == null)
-            const Text('Sign in to view your trips',
-                style: TextStyle(fontSize: 12, color: kSlate400))
+            const Text(
+              'Sign in to view your trips',
+              style: TextStyle(fontSize: 12, color: kSlate400),
+            )
           else
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance
@@ -407,18 +486,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
               builder: (context, snap) {
                 if (snap.connectionState == ConnectionState.waiting) {
                   return const Center(
-                      child: Padding(
-                    padding: EdgeInsets.all(12),
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ));
+                    child: Padding(
+                      padding: EdgeInsets.all(12),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  );
                 }
                 final docs = snap.data?.docs ?? [];
                 if (docs.isEmpty) {
                   return GestureDetector(
                     onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const MyTripsScreen())),
+                      context,
+                      MaterialPageRoute(builder: (_) => const MyTripsScreen()),
+                    ),
                     child: const Text(
                       'No trips yet. Tap to plan your first!',
                       style: TextStyle(fontSize: 12, color: kSlate400),
@@ -428,8 +508,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 // Sort by createdAt descending in memory
                 final sortedDocs = List<QueryDocumentSnapshot>.from(docs)
                   ..sort((a, b) {
-                    final aTime = (a.data() as Map<String, dynamic>)['createdAt'] as Timestamp?;
-                    final bTime = (b.data() as Map<String, dynamic>)['createdAt'] as Timestamp?;
+                    final aTime =
+                        (a.data() as Map<String, dynamic>)['createdAt']
+                            as Timestamp?;
+                    final bTime =
+                        (b.data() as Map<String, dynamic>)['createdAt']
+                            as Timestamp?;
                     if (aTime == null && bTime == null) return 0;
                     if (aTime == null) return 1;
                     if (bTime == null) return -1;
@@ -439,7 +523,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 return Column(
                   children: limitedDocs.map((d) {
                     final info = TripCardInfo.fromFirestore(
-                        d.id, d.data() as Map<String, dynamic>);
+                      d.id,
+                      d.data() as Map<String, dynamic>,
+                    );
                     return GestureDetector(
                       onTap: () async {
                         showDialog(
@@ -455,17 +541,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         );
                         try {
-                          final itinerary =
-                              await rebuildItineraryFromFirestore(
-                                  info.rawDoc,
-                                  fetchPhotos: true);
+                          final itinerary = await rebuildItineraryFromFirestore(
+                            info.rawDoc,
+                            fetchPhotos: true,
+                          );
                           if (context.mounted) {
                             Navigator.pop(context);
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                  builder: (_) => ItineraryScreen(
-                                      itinerary: itinerary)),
+                                builder: (_) =>
+                                    ItineraryScreen(itinerary: itinerary),
+                              ),
                             );
                           }
                         } catch (e) {
@@ -473,8 +560,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Navigator.pop(context);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                  content:
-                                      Text('Failed to load trip: $e')),
+                                content: Text('Failed to load trip: $e'),
+                              ),
                             );
                           }
                         }
@@ -493,36 +580,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) =>
                                       Container(color: kSlate200),
-                                  loadingBuilder: (_, child, p) =>
-                                      p == null
-                                          ? child
-                                          : Container(color: kSlate100),
+                                  loadingBuilder: (_, child, p) => p == null
+                                      ? child
+                                      : Container(color: kSlate100),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(info.destination,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: kSlate700)),
                                   Text(
-                                      '${info.startDate} – ${info.endDate}  •  ${info.travelers} pax',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: kSlate400)),
+                                    info.destination,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: kSlate700,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${info.startDate} – ${info.endDate}  •  ${info.travelers} pax',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: kSlate400,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 3),
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: kGreen50,
                                 borderRadius: BorderRadius.circular(8),
@@ -530,14 +622,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: Text(
                                 '${info.durationDays}d',
                                 style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: kGreen700),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: kGreen700,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 4),
-                            const Icon(Icons.chevron_right,
-                                size: 14, color: kSlate300),
+                            const Icon(
+                              Icons.chevron_right,
+                              size: 14,
+                              color: kSlate300,
+                            ),
                           ],
                         ),
                       ),
@@ -582,22 +678,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                        color: iconBg, borderRadius: BorderRadius.circular(8)),
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     child: Icon(icon, size: 15, color: iconColor),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(title,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: kSlate800)),
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: kSlate800,
+                      ),
+                    ),
                   ),
                   AnimatedRotation(
                     turns: open ? 0.25 : 0,
                     duration: const Duration(milliseconds: 200),
-                    child: const Icon(Icons.chevron_right,
-                        size: 18, color: kSlate400),
+                    child: const Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: kSlate400,
+                    ),
                   ),
                 ],
               ),
@@ -616,8 +720,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: child,
               ),
             ),
-            crossFadeState:
-                open ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+            crossFadeState: open
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
             duration: const Duration(milliseconds: 250),
           ),
         ],
@@ -655,12 +760,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildPrefs() {
     const budgets = [
       {'id': 'budget', 'emoji': '💰', 'label': 'Budget', 'sub': '< RM100'},
-      {'id': 'moderate', 'emoji': '💳', 'label': 'Moderate', 'sub': 'RM100–300'},
+      {
+        'id': 'moderate',
+        'emoji': '💳',
+        'label': 'Moderate',
+        'sub': 'RM100–300',
+      },
       {'id': 'luxury', 'emoji': '💎', 'label': 'Luxury', 'sub': '> RM300'},
     ];
     const paces = [
-      {'val': 'relaxed', 'emoji': '😌', 'label': 'Relaxed — 1–2 activities/day'},
-      {'val': 'balanced', 'emoji': '🚶', 'label': 'Balanced — 3–4 activities/day'},
+      {
+        'val': 'relaxed',
+        'emoji': '😌',
+        'label': 'Relaxed — 1–2 activities/day',
+      },
+      {
+        'val': 'balanced',
+        'emoji': '🚶',
+        'label': 'Balanced — 3–4 activities/day',
+      },
       {'val': 'packed', 'emoji': '⚡', 'label': 'Packed — 5+ activities/day'},
     ];
 
@@ -681,20 +799,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   decoration: BoxDecoration(
                     color: sel ? const Color(0xFFFAF5FF) : kSlate50,
                     border: Border.all(
-                        color: sel ? kPurple500 : kSlate200, width: 2),
+                      color: sel ? kPurple500 : kSlate200,
+                      width: 2,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
                     children: [
                       Text(b['emoji']!, style: const TextStyle(fontSize: 18)),
-                      Text(b['label']!,
-                          style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: sel ? kPurple700 : kSlate500)),
-                      Text(b['sub']!,
-                          style: const TextStyle(
-                              fontSize: 9, color: kSlate400)),
+                      Text(
+                        b['label']!,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: sel ? kPurple700 : kSlate500,
+                        ),
+                      ),
+                      Text(
+                        b['sub']!,
+                        style: const TextStyle(fontSize: 9, color: kSlate400),
+                      ),
                     ],
                   ),
                 ),
@@ -714,19 +838,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: sel ? kBlue50 : kSlate50,
-                border: Border.all(
-                    color: sel ? kBlue600 : kSlate200, width: 2),
+                border: Border.all(color: sel ? kBlue600 : kSlate200, width: 2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
                   Text(p['emoji']!, style: const TextStyle(fontSize: 18)),
                   const SizedBox(width: 10),
-                  Text(p['label']!,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: sel ? kBlue700 : kSlate600)),
+                  Text(
+                    p['label']!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: sel ? kBlue700 : kSlate600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -766,15 +892,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             final item = _interestOptions[i];
             final sel = _interests.contains(item['label']);
             return GestureDetector(
-              onTap: () => setState(() =>
-                  sel ? _interests.remove(item['label']) : _interests.add(item['label']!)),
+              onTap: () => setState(
+                () => sel
+                    ? _interests.remove(item['label'])
+                    : _interests.add(item['label']!),
+              ),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: sel ? const Color(0xFFFDF2F8) : kSlate50,
                   border: Border.all(
-                      color: sel ? kPink500 : kSlate200, width: 2),
+                    color: sel ? kPink500 : kSlate200,
+                    width: 2,
+                  ),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
@@ -782,12 +916,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Text(item['emoji']!, style: const TextStyle(fontSize: 14)),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(item['label']!,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: sel ? kPink500 : kSlate600)),
+                      child: Text(
+                        item['label']!,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: sel ? kPink500 : kSlate600,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -811,16 +948,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ? const SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
             : Icon(_saved ? Icons.check : Icons.save, size: 18),
         label: Text(_saved ? 'Saved!' : 'Save Preferences'),
         style: ElevatedButton.styleFrom(
           backgroundColor: kBlue600,
           foregroundColor: Colors.white,
-          textStyle: const TextStyle(
-              fontSize: 14, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16)),
+            borderRadius: BorderRadius.circular(16),
+          ),
           elevation: 2,
         ),
       ),
@@ -839,7 +980,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           foregroundColor: Colors.red[600],
           side: BorderSide(color: Colors.red[300]!),
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16)),
+            borderRadius: BorderRadius.circular(16),
+          ),
         ),
       ),
     );
@@ -848,13 +990,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   Widget _fieldLabel(String text) => Text(
-        text.toUpperCase(),
-        style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: kSlate500,
-            letterSpacing: 0.8),
-      );
+    text.toUpperCase(),
+    style: const TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+      color: kSlate500,
+      letterSpacing: 0.8,
+    ),
+  );
 
   Widget _textField(TextEditingController ctrl, String hint) {
     return TextField(
@@ -862,8 +1005,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
         hintText: hint,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: kSlate200),
@@ -900,8 +1045,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .map((e) => DropdownMenuItem<T>(value: e, child: Text('$e')))
           .toList(),
       decoration: InputDecoration(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: kSlate200),
@@ -930,7 +1077,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kSlate100),
         boxShadow: const [
-          BoxShadow(color: Color(0x0A000000), blurRadius: 4, offset: Offset(0, 2))
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
         ],
       ),
       child: child,

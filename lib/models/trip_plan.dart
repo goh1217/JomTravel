@@ -10,16 +10,13 @@ class TripPlan {
   final String? coverImage;
   final List<TripDay> days;
 
-  const TripPlan({
-    required this.tripName,
-    this.coverImage,
-    required this.days,
-  });
+  const TripPlan({required this.tripName, this.coverImage, required this.days});
 }
 
 class TripDay {
   final int dayNumber;
   final List<TripPlace> places;
+
   /// Encoded polyline from Directions API — reserved for future route drawing.
   final String? routePolyline;
 
@@ -32,10 +29,12 @@ class TripDay {
 
 class TripPlace {
   final String name;
+
   /// The city used to resolve the Place ID at runtime (e.g. "Kuala Lumpur").
   final String city;
   final double lat;
   final double lng;
+
   /// Populated lazily, never hardcoded.
   String? resolvedPlaceId;
 

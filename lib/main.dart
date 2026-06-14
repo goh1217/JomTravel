@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'providers/map_provider.dart';
@@ -16,8 +15,6 @@ import 'screens/admin/admin_dashboard_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Load environment variables
   await dotenv.load(fileName: ".env");
 
   // Enable latest Android Maps renderer (recommended over legacy renderer)
@@ -26,10 +23,8 @@ void main() async {
     mapsImpl.useAndroidViewSurface = true;
   }
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   runApp(
     MultiProvider(
       providers: [
@@ -108,7 +103,9 @@ class AuthWrapper extends StatelessWidget {
             if (appUser.isSuspended) {
               FirebaseAuth.instance.signOut();
               return const Scaffold(
-                body: Center(child: Text('Account suspended. Contact support.')),
+                body: Center(
+                  child: Text('Account suspended. Contact support.'),
+                ),
               );
             }
 
