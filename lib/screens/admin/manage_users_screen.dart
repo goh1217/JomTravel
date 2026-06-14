@@ -21,14 +21,20 @@ class ManageUsersScreen extends StatefulWidget {
 }
 
 class _ManageUsersScreenState extends State<ManageUsersScreen> {
-  String _roleFilter = 'all';
-  String _statusFilter = 'all'; // all | active | suspended
-  String _search = '';
+  // Filters are ValueNotifiers (not setState) so typing in the search box never
+  // rebuilds the StreamBuilder/toolbar subtree — that rebuild was dropping the
+  // text field's focus after every keystroke on web.
+  final _roleFilter = ValueNotifier<String>('all');
+  final _statusFilter = ValueNotifier<String>('all'); // all | active | suspended
+  final _search = ValueNotifier<String>('');
   final _searchCtrl = TextEditingController();
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _roleFilter.dispose();
+    _statusFilter.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -183,7 +189,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
             ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
           final stats = _Stats.from(rows);
-          final visible = rows.where(_matches).toList();
 
           return Center(
             child: ConstrainedBox(
@@ -195,31 +200,67 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                     searchCtrl: _searchCtrl,
                     roleFilter: _roleFilter,
                     statusFilter: _statusFilter,
-                    onSearch: (v) => setState(() => _search = v),
-                    onRole: (v) => setState(() => _roleFilter = v),
-                    onStatus: (v) => setState(() => _statusFilter = v),
+                    onSearch: (v) => _search.value = v,
                   ),
                   Expanded(
-                    child: visible.isEmpty
-                        ? _EmptyState(filtered: rows.isNotEmpty)
-                        : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                            itemCount: visible.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 10),
-                            itemBuilder: (_, i) {
-                              final u = visible[i];
-                              return _UserCard(
-                                user: u,
-                                isSelf: u.uid == _adminUid,
-                                onTap: () => _openDetails(u),
-                                onEdit: () => _openForm(existing: u),
-                                onToggleSuspend: () =>
-                                    _toggleSuspend(u.uid, u.suspended),
-                                onDelete: () => _delete(u),
+                    // Only this list rebuilds when filters change — the search
+                    // field above stays mounted and keeps focus while typing.
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge(
+                        [_search, _roleFilter, _statusFilter],
+                      ),
+                      builder: (context, _) {
+                        final visible = rows.where(_matches).toList();
+                        final filtering = _search.value.trim().isNotEmpty ||
+                            _roleFilter.value != 'all' ||
+                            _statusFilter.value != 'all';
+
+                        final body = visible.isEmpty
+                            ? _EmptyState(filtered: rows.isNotEmpty)
+                            : ListView.separated(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                                itemCount: visible.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 10),
+                                itemBuilder: (_, i) {
+                                  final u = visible[i];
+                                  return _UserCard(
+                                    user: u,
+                                    isSelf: u.uid == _adminUid,
+                                    onTap: () => _openDetails(u),
+                                    onEdit: () => _openForm(existing: u),
+                                    onToggleSuspend: () =>
+                                        _toggleSuspend(u.uid, u.suspended),
+                                    onDelete: () => _delete(u),
+                                  );
+                                },
                               );
-                            },
-                          ),
+
+                        if (!filtering) return body;
+                        return Column(
+                          children: [
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  '${visible.length} of ${rows.length} '
+                                  '${rows.length == 1 ? 'user' : 'users'}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: kSlate500,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(child: body),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -231,13 +272,15 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   }
 
   bool _matches(_UserRow u) {
-    if (_roleFilter != 'all' && u.role != _roleFilter) return false;
-    if (_statusFilter == 'active' && u.suspended) return false;
-    if (_statusFilter == 'suspended' && !u.suspended) return false;
-    if (_search.trim().isNotEmpty) {
-      final q = _search.trim().toLowerCase();
-      if (!u.name.toLowerCase().contains(q) &&
-          !u.email.toLowerCase().contains(q)) {
+    final role = _roleFilter.value;
+    final status = _statusFilter.value;
+    final query = _search.value.trim().toLowerCase();
+    if (role != 'all' && u.role != role) return false;
+    if (status == 'active' && u.suspended) return false;
+    if (status == 'suspended' && !u.suspended) return false;
+    if (query.isNotEmpty) {
+      if (!u.name.toLowerCase().contains(query) &&
+          !u.email.toLowerCase().contains(query)) {
         return false;
       }
     }
@@ -359,11 +402,9 @@ _RoleMeta _roleMeta(String role) {
 class _Toolbar extends StatelessWidget {
   final _Stats stats;
   final TextEditingController searchCtrl;
-  final String roleFilter;
-  final String statusFilter;
+  final ValueNotifier<String> roleFilter;
+  final ValueNotifier<String> statusFilter;
   final ValueChanged<String> onSearch;
-  final ValueChanged<String> onRole;
-  final ValueChanged<String> onStatus;
 
   const _Toolbar({
     required this.stats,
@@ -371,8 +412,6 @@ class _Toolbar extends StatelessWidget {
     required this.roleFilter,
     required this.statusFilter,
     required this.onSearch,
-    required this.onRole,
-    required this.onStatus,
   });
 
   @override
@@ -429,71 +468,103 @@ class _Toolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          // Search
-          TextField(
-            controller: searchCtrl,
-            onChanged: onSearch,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Search by name or email',
-              hintStyle: const TextStyle(color: kSlate400),
-              prefixIcon: const Icon(Icons.search, color: kSlate400),
-              suffixIcon: searchCtrl.text.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close, size: 18, color: kSlate400),
-                      onPressed: () {
-                        searchCtrl.clear();
-                        onSearch('');
-                      },
-                    ),
-              filled: true,
-              fillColor: kSlate50,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: kSlate200),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: kSlate200),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFF1B6CA8), width: 1.5),
-              ),
-            ),
-          ),
+          // Search — own widget so keystrokes never rebuild this toolbar.
+          _SearchField(controller: searchCtrl, onChanged: onSearch),
           const SizedBox(height: 12),
           // Role segmented
-          _SegBar(
-            value: roleFilter,
-            onChanged: onRole,
-            items: const [
-              (value: 'all', label: 'All', icon: null),
-              (value: 'traveler', label: 'Travelers', icon: Icons.luggage_outlined),
-              (
-                value: 'business_owner',
-                label: 'Business',
-                icon: Icons.storefront_outlined,
-              ),
-              (value: 'admin', label: 'Admins', icon: Icons.shield_outlined),
-            ],
+          ValueListenableBuilder<String>(
+            valueListenable: roleFilter,
+            builder: (_, role, _) => _SegBar(
+              value: role,
+              onChanged: (v) => roleFilter.value = v,
+              items: const [
+                (value: 'all', label: 'All', icon: null),
+                (
+                  value: 'traveler',
+                  label: 'Travelers',
+                  icon: Icons.luggage_outlined,
+                ),
+                (
+                  value: 'business_owner',
+                  label: 'Business',
+                  icon: Icons.storefront_outlined,
+                ),
+                (value: 'admin', label: 'Admins', icon: Icons.shield_outlined),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           // Status segmented
-          _SegBar(
-            value: statusFilter,
-            onChanged: onStatus,
-            items: const [
-              (value: 'all', label: 'Any status', icon: null),
-              (value: 'active', label: 'Active', icon: Icons.check_circle_outline),
-              (value: 'suspended', label: 'Suspended', icon: Icons.block_outlined),
-            ],
+          ValueListenableBuilder<String>(
+            valueListenable: statusFilter,
+            builder: (_, status, _) => _SegBar(
+              value: status,
+              onChanged: (v) => statusFilter.value = v,
+              items: const [
+                (value: 'all', label: 'Any status', icon: null),
+                (
+                  value: 'active',
+                  label: 'Active',
+                  icon: Icons.check_circle_outline,
+                ),
+                (
+                  value: 'suspended',
+                  label: 'Suspended',
+                  icon: Icons.block_outlined,
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Search input isolated from the toolbar/list rebuilds. The text field widget
+/// is built once and kept mounted (preserving focus while typing); only the
+/// trailing clear button reacts to the controller via [ValueListenableBuilder].
+class _SearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  const _SearchField({required this.controller, required this.onChanged});
+
+  OutlineInputBorder _border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: 'Search by name or email',
+        hintStyle: const TextStyle(color: kSlate400),
+        prefixIcon: const Icon(Icons.search, color: kSlate400),
+        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (_, value, _) => value.text.isEmpty
+              ? const SizedBox.shrink()
+              : IconButton(
+                  icon: const Icon(Icons.close, size: 18, color: kSlate400),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                ),
+        ),
+        filled: true,
+        fillColor: kSlate50,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: _border(kSlate200),
+        enabledBorder: _border(kSlate200),
+        focusedBorder: _border(const Color(0xFF1B6CA8), 1.5),
       ),
     );
   }
