@@ -65,6 +65,17 @@ class _LoginScreenState extends State<LoginScreen>
       if (mounted) {
         final user = FirebaseAuth.instance.currentUser;
         if (user != null) {
+          // Blocked by an admin delete — credential survives but access is denied.
+          if (await authService.isAccountDeleted(user.uid)) {
+            await FirebaseAuth.instance.signOut();
+            if (mounted) {
+              _showSnackBar(
+                'This account has been removed by an administrator.',
+              );
+            }
+            return;
+          }
+
           final userProfile = await authService.getCurrentUserProfile(user.uid);
 
           if (userProfile != null) {

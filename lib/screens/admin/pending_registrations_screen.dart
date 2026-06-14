@@ -2,9 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/malaysia_data.dart';
+import 'admin_ui.dart';
 
-/// Admin screen that lists business registrations whose `status` is
-/// still `pending`, and lets the admin approve or reject them.
+/// Admin screen that lists business registrations whose `status` is still
+/// `pending`, and lets the admin approve or reject them.
 class PendingRegistrationsScreen extends StatelessWidget {
   const PendingRegistrationsScreen({super.key});
 
@@ -22,16 +23,42 @@ class PendingRegistrationsScreen extends StatelessWidget {
             'reviewedAt': FieldValue.serverTimestamp(),
           });
       if (context.mounted) {
-        ScaffoldMessenger.of(
+        adminToast(
           context,
-        ).showSnackBar(SnackBar(content: Text('Listing $status')));
+          status == 'approved' ? 'Business approved' : 'Business rejected',
+          good: status == 'approved',
+        );
       }
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
+      if (context.mounted) adminToast(context, 'Error: $e', good: false);
+    }
+  }
+
+  Future<void> _confirmReject(BuildContext context, String docId, String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Reject listing?'),
+        content: Text(
+          'Reject “$name”? The owner will need to re-submit to be listed.',
+          style: const TextStyle(color: kSlate600, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kRed600),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reject'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      await _setStatus(context, docId, 'rejected');
     }
   }
 
@@ -57,67 +84,102 @@ class PendingRegistrationsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: kSlate50,
-      appBar: AppBar(
-        title: const Text('Pending Registrations'),
-        centerTitle: true,
-      ),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: stream,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snap.hasError) {
-            return Center(child: Text('Error: ${snap.error}'));
-          }
-          final docs = snap.data?.docs ?? [];
-          if (docs.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+      appBar: adminAppBar('Pending Registrations'),
+      body: AdminPage(
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: stream,
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snap.hasError) {
+              return Center(child: Text('Error: ${snap.error}'));
+            }
+            final docs = snap.data?.docs ?? [];
+            if (docs.isEmpty) return const _AllClear();
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                Row(
                   children: [
-                    Icon(Icons.inbox, size: 48, color: kSlate400),
-                    SizedBox(height: 12),
-                    Text(
-                      'No pending registrations',
-                      style: TextStyle(color: kSlate600),
+                    const Text(
+                      'Review queue',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: kSlate700,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: kAmber500,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '${docs.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-              ),
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: docs.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (_, i) {
-              final doc = docs[i];
-              final data = doc.data();
-              final ownerId = (data['ownerId'] as String?) ?? '';
-              return FutureBuilder<String>(
-                future: _resolveOwnerName(ownerId),
-                builder: (context, ownerSnap) {
-                  return _PendingCard(
-                    businessName:
-                        (data['businessName'] as String?) ?? 'Unnamed',
-                    businessType: (data['businessType'] as String?) ?? 'Other',
-                    state: (data['state'] as String?) ?? '-',
-                    ownerName: ownerSnap.data ?? '…',
-                    createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
-                    onApprove: () => _setStatus(context, doc.id, 'approved'),
-                    onReject: () => _setStatus(context, doc.id, 'rejected'),
+                const SizedBox(height: 14),
+                ...docs.map((doc) {
+                  final data = doc.data();
+                  final ownerId = (data['ownerId'] as String?) ?? '';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: FutureBuilder<String>(
+                      future: _resolveOwnerName(ownerId),
+                      builder: (context, ownerSnap) {
+                        final name =
+                            (data['businessName'] as String?) ?? 'Unnamed';
+                        return _PendingCard(
+                          businessName: name,
+                          businessType:
+                              (data['businessType'] as String?) ?? 'Other',
+                          state: (data['state'] as String?) ?? '-',
+                          ownerName: ownerSnap.data ?? '…',
+                          createdAt:
+                              (data['createdAt'] as Timestamp?)?.toDate(),
+                          onApprove: () =>
+                              _setStatus(context, doc.id, 'approved'),
+                          onReject: () => _confirmReject(context, doc.id, name),
+                        );
+                      },
+                    ),
                   );
-                },
-              );
-            },
-          );
-        },
+                }),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+IconData _typeIcon(String type) {
+  final t = type.toLowerCase();
+  if (t.contains('hotel') || t.contains('stay')) return Icons.hotel_outlined;
+  if (t.contains('food') || t.contains('restaurant') || t.contains('cafe')) {
+    return Icons.restaurant_outlined;
+  }
+  if (t.contains('tour') || t.contains('travel')) return Icons.tour_outlined;
+  if (t.contains('shop') || t.contains('retail')) {
+    return Icons.shopping_bag_outlined;
+  }
+  if (t.contains('transport')) return Icons.directions_car_outlined;
+  return Icons.storefront_outlined;
 }
 
 class _PendingCard extends StatelessWidget {
@@ -146,52 +208,59 @@ class _PendingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AdminCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: kSlate100),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: kBlue50,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(_typeIcon(businessType), color: kBlue700, size: 22),
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  businessName,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: kSlate800,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      businessName,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: kSlate800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$businessType · $state',
+                      style: const TextStyle(fontSize: 12.5, color: kSlate500),
+                    ),
+                  ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: kAmber50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: kAmber200),
-                ),
-                child: const Text(
-                  'PENDING',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: kAmber800,
-                  ),
-                ),
+              const AdminPill(
+                icon: Icons.schedule,
+                label: 'PENDING',
+                fg: kAmber800,
+                bg: kAmber50,
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          _kv(Icons.category, '$businessType · $state'),
-          _kv(Icons.person, ownerName),
-          if (createdAt != null)
-            _kv(Icons.calendar_today, 'Submitted ${_fmtDate(createdAt)}'),
           const SizedBox(height: 12),
+          const Divider(height: 1, color: kSlate100),
+          const SizedBox(height: 12),
+          _kv(Icons.person_outline, ownerName),
+          if (createdAt != null)
+            _kv(Icons.calendar_today_outlined, 'Submitted ${_fmtDate(createdAt)}'),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -200,20 +269,27 @@ class _PendingCard extends StatelessWidget {
                   icon: const Icon(Icons.close, size: 18),
                   label: const Text('Reject'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    side: const BorderSide(color: Colors.red),
+                    foregroundColor: kRed600,
+                    side: const BorderSide(color: kRed200),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton.icon(
+                child: FilledButton.icon(
                   onPressed: onApprove,
                   icon: const Icon(Icons.check, size: 18),
                   label: const Text('Approve'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: kGreen500,
-                    foregroundColor: Colors.white,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: kGreen600,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
                   ),
                 ),
               ),
@@ -229,15 +305,60 @@ class _PendingCard extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: kSlate500),
-          const SizedBox(width: 6),
+          Icon(icon, size: 15, color: kSlate400),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 12, color: kSlate600),
+              style: const TextStyle(fontSize: 12.5, color: kSlate600),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AllClear extends StatelessWidget {
+  const _AllClear();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: const BoxDecoration(
+                color: kGreen50,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.task_alt,
+                size: 36,
+                color: kGreen600,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Inbox zero',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: kSlate700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'No business registrations are waiting for review.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: kSlate500),
+            ),
+          ],
+        ),
       ),
     );
   }
