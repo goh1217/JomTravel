@@ -147,7 +147,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
     if (raw.isEmpty) return const [];
     final parsed = DateTime.tryParse(raw);
     final iso = parsed != null ? _ymd(parsed) : raw;
-    return _holidays.where((h) => h.date == iso).toList();
+    return _holidays.where((h) => _ymd(h.date) == iso).toList();
   }
 
   static String _ymd(DateTime d) {
@@ -1213,7 +1213,7 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
     final holidays = _holidaysForDay(dayIdx);
     for (final h in holidays) {
-      final isFederal = h.scope == 'federal';
+      final isFederal = h.type == 'federal';
       banners.add(Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
