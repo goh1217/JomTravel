@@ -8,32 +8,107 @@ import '../../data/malaysia_data.dart';
 class PendingRegistrationsScreen extends StatelessWidget {
   const PendingRegistrationsScreen({super.key});
 
-  Future<void> _setStatus(
-    BuildContext context,
-    String docId,
-    String status,
-  ) async {
+  // ── Approve ──────────────────────────────────────────────────────────────
+
+  Future<void> _approve(BuildContext context, String docId) async {
     try {
       await FirebaseFirestore.instance
           .collection('businesses')
           .doc(docId)
           .update({
-            'status': status,
-            'reviewedAt': FieldValue.serverTimestamp(),
-          });
+        'status': 'approved',
+        'reviewedAt': FieldValue.serverTimestamp(),
+        'rejectionReason': FieldValue.delete(),
+      });
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Listing $status')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Listing approved')),
+        );
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
   }
+
+  // ── Reject with reason dialog ─────────────────────────────────────────────
+
+  Future<void> _showRejectDialog(BuildContext context, String docId) async {
+    final ctrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reject Registration'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Please provide a reason for rejection. '
+              'This will be stored and visible to the business owner.',
+              style: TextStyle(fontSize: 13, color: kSlate600),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'e.g. Incomplete documents, invalid business type…',
+                border: OutlineInputBorder(),
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () {
+              if (ctrl.text.trim().isEmpty) return;
+              Navigator.pop(ctx, true);
+            },
+            child: const Text(
+              'Reject',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('businesses')
+          .doc(docId)
+          .update({
+        'status': 'rejected',
+        'reviewedAt': FieldValue.serverTimestamp(),
+        'rejectionReason': ctrl.text.trim(),
+      });
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Listing rejected')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    }
+  }
+
+  // ── Owner name lookup ─────────────────────────────────────────────────────
 
   Future<String> _resolveOwnerName(String ownerId) async {
     if (ownerId.isEmpty) return 'Unknown owner';
@@ -47,6 +122,8 @@ class PendingRegistrationsScreen extends StatelessWidget {
       return 'Unknown owner';
     }
   }
+
+  // ── Build ─────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -103,12 +180,13 @@ class PendingRegistrationsScreen extends StatelessWidget {
                   return _PendingCard(
                     businessName:
                         (data['businessName'] as String?) ?? 'Unnamed',
-                    businessType: (data['businessType'] as String?) ?? 'Other',
+                    businessType:
+                        (data['businessType'] as String?) ?? 'Other',
                     state: (data['state'] as String?) ?? '-',
                     ownerName: ownerSnap.data ?? '…',
                     createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
-                    onApprove: () => _setStatus(context, doc.id, 'approved'),
-                    onReject: () => _setStatus(context, doc.id, 'rejected'),
+                    onApprove: () => _approve(context, doc.id),
+                    onReject: () => _showRejectDialog(context, doc.id),
                   );
                 },
               );
@@ -119,6 +197,8 @@ class PendingRegistrationsScreen extends StatelessWidget {
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _PendingCard extends StatelessWidget {
   final String businessName;
@@ -141,7 +221,8 @@ class _PendingCard extends StatelessWidget {
 
   String _fmtDate(DateTime? d) {
     if (d == null) return '';
-    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -169,7 +250,8 @@ class _PendingCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: kAmber50,
                   borderRadius: BorderRadius.circular(8),

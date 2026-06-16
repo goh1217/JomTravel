@@ -95,7 +95,7 @@ class AuthWrapper extends StatelessWidget {
             }
 
             final appUser = profileSnapshot.data!;
-            // Set user in provider state
+            // Set user in provider state + init FCM token
             WidgetsBinding.instance.addPostFrameCallback((_) {
               Provider.of<AuthService>(context, listen: false).setUser(appUser);
             });

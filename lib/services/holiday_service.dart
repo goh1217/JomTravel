@@ -6,6 +6,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+/// Alias so call-sites can use the shorter name [Holiday].
+typedef Holiday = MalaysiaHoliday;
+
 class MalaysiaHoliday {
   final String name;
   final DateTime date;
@@ -178,6 +181,35 @@ class HolidayService {
 
     matched.sort((a, b) => a.date.compareTo(b.date));
     return HolidayCheckResult(matchedHolidays: matched);
+  }
+
+  /// Instance method: return all holidays between [start] and [end] for
+  /// the given [stateId] slug (e.g. 'kuala-lumpur', 'penang', 'selangor').
+  Future<List<Holiday>> holidaysInRange({
+    required DateTime start,
+    required DateTime end,
+    required String stateId,
+  }) async {
+    // Convert slug ('kuala-lumpur') → destination string ('kuala lumpur')
+    // so _extractStateCode can map it to a MY-XX code.
+    final stateCode = _extractStateCode(stateId.replaceAll('-', ' '));
+    final years = <int>{start.year, end.year};
+
+    final all = <MalaysiaHoliday>[];
+    for (final year in years) {
+      final h = await fetchHolidays(stateCode: stateCode, year: year);
+      all.addAll(h);
+    }
+
+    final filtered = all.where((h) {
+      final hd = DateTime(h.date.year, h.date.month, h.date.day);
+      final s = DateTime(start.year, start.month, start.day);
+      final e = DateTime(end.year, end.month, end.day);
+      return !hd.isBefore(s) && !hd.isAfter(e);
+    }).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+
+    return filtered;
   }
 
   static String _extractStateCode(String destination) {
