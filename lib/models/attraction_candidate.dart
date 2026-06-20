@@ -18,6 +18,15 @@ class AttractionCandidate {
   /// 'outdoor' | 'indoor' | 'mixed' — drives the indoor-only filter.
   final String activityType;
 
+  // ── Business-listing identity ──────────────────────────────────────────────
+  // Populated when this candidate came from a saved business listing, so the
+  // owner's authoritative data survives the AI round-trip (no Google lookup).
+  final double? lat;
+  final double? lng;
+  final String? placeId;
+  final String? businessId;
+  final List<String> photoUrls;
+
   AttractionCandidate({
     required this.name,
     required this.location,
@@ -29,6 +38,11 @@ class AttractionCandidate {
     this.image,
     this.isSelected = true,
     this.activityType = 'mixed',
+    this.lat,
+    this.lng,
+    this.placeId,
+    this.businessId,
+    this.photoUrls = const [],
   });
 
   /// Constructs from a Gemini JSON map. Falls back to the heuristic when the

@@ -70,11 +70,20 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
       final name = a['name']?.toString() ?? '';
       String actImage =
           'https://images.unsplash.com/photo-1596422846543-74c6ca7ca3d2?auto=format&fit=crop&q=80&w=400';
-      double? lat;
-      double? lng;
-      String? placeId;
+      double? lat = (a['lat'] as num?)?.toDouble();
+      double? lng = (a['lng'] as num?)?.toDouble();
+      String? placeId = a['placeId']?.toString();
 
-      if (fetchPhotos) {
+      // Business-listing activity: the owner's data is authoritative. Use the
+      // stored photos/coords and DO NOT hit Google (which resolves the wrong
+      // place by name).
+      final businessId = a['businessId']?.toString();
+      final ownerPhotos =
+          (a['photoUrls'] as List<dynamic>?)?.cast<String>() ?? const [];
+
+      if (businessId != null && businessId.isNotEmpty) {
+        if (ownerPhotos.isNotEmpty) actImage = ownerPhotos.first;
+      } else if (fetchPhotos) {
         try {
           final placeInfo = await placesSvc.getPlaceInfo(name, destination);
           if (placeInfo != null) {
@@ -113,11 +122,14 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
         type: rawType,
         image: actImage,
         description: rawDesc,
+        photos: ownerPhotos.length > 1 ? ownerPhotos.sublist(1) : const [],
         lat: lat,
         lng: lng,
         placeId: placeId,
         city: destination,
         activityType: activityType,
+        businessId: businessId,
+        ownerNote: a['ownerNote']?.toString(),
       ));
     }
 

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
+import '../../data/my_state_holidays.dart';
 import '../../services/auth_service.dart';
 import '../../services/places_service.dart';
 import '../../services/weather_service.dart';
@@ -132,15 +133,7 @@ class _HeroSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          Row(
-            children: [
-              _StatCard(value: '2', label: 'Upcoming Trips'),
-              const SizedBox(width: 12),
-              _StatCard(value: '5', label: 'States Visited'),
-              const SizedBox(width: 12),
-              _StatCard(value: '31', label: 'Hours Saved'),
-            ],
-          ),
+          const _HomeStats(),
         ],
       ),
     );
@@ -180,6 +173,87 @@ class _StatCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ── Home stats (real) ───────────────────────────────────────────────────────
+
+/// Live traveler stats: upcoming trips, distinct states visited, and saved
+/// spots (bookmarked business listings).
+class _HomeStats extends StatefulWidget {
+  const _HomeStats();
+
+  @override
+  State<_HomeStats> createState() => _HomeStatsState();
+}
+
+class _HomeStatsState extends State<_HomeStats> {
+  int _upcoming = 0;
+  int _states = 0;
+  int _saved = 0;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      final fs = FirebaseFirestore.instance;
+      final tripsSnap =
+          await fs.collection('trips').where('userId', isEqualTo: uid).get();
+
+      final today = DateTime.now();
+      final todayDate = DateTime(today.year, today.month, today.day);
+      var upcoming = 0;
+      final stateSet = <String>{};
+      for (final doc in tripsSnap.docs) {
+        final data = doc.data();
+        final end = DateTime.tryParse(data['endDate']?.toString() ?? '');
+        if (end != null && !end.isBefore(todayDate)) upcoming++;
+        final dest = data['destination']?.toString() ?? '';
+        final sid = resolveStateId(dest);
+        if (sid.isNotEmpty && sid != 'custom') stateSet.add(sid);
+      }
+
+      final savedSnap = await fs
+          .collection('users')
+          .doc(uid)
+          .collection('savedAttractions')
+          .get();
+
+      if (mounted) {
+        setState(() {
+          _upcoming = upcoming;
+          _states = stateSet.length;
+          _saved = savedSnap.docs.length;
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String v(int n) => _loading ? '—' : '$n';
+    return Row(
+      children: [
+        _StatCard(value: v(_upcoming), label: 'Upcoming Trips'),
+        const SizedBox(width: 12),
+        _StatCard(value: v(_states), label: 'States Visited'),
+        const SizedBox(width: 12),
+        _StatCard(value: v(_saved), label: 'Saved Spots'),
+      ],
     );
   }
 }

@@ -129,7 +129,7 @@ class _BusinessRegisterScreenState extends State<BusinessRegisterScreen>
       );
 
       if (mounted) {
-        _showSnackBar('Registration successful! Awaiting approval...');
+        _showSnackBar('Account created! Add your first listing to get started.');
         await Future.delayed(const Duration(milliseconds: 300));
         if (mounted) {
           Navigator.pushAndRemoveUntil(

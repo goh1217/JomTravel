@@ -74,23 +74,19 @@ class AuthService extends ChangeNotifier {
     if (cred.user != null) {
       String uid = cred.user!.uid;
 
-      // Create owner user doc
+      // Create owner user doc. Business details from the sign-up form are kept
+      // here for reference; actual *listings* are created later from the
+      // dashboard (one owner can publish many places, each approved
+      // individually), so we no longer auto-create a skeletal businesses doc.
       await _firestore.collection('users').doc(uid).set({
         'uid': uid,
         'name': ownerName,
         'email': email,
         'role': 'business_owner',
-        'isSuspended': false,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-
-      // Create business doc
-      await _firestore.collection('businesses').add({
-        'ownerId': uid,
         'businessName': businessName,
         'businessType': businessType,
         'state': state,
-        'status': 'pending',
+        'isSuspended': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
 

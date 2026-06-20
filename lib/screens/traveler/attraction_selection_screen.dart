@@ -14,6 +14,43 @@ import 'itinerary_screen.dart' hide kSlate300;
 import '../../widgets/places_autocomplete_field.dart';
 import '../../widgets/dietary_badge.dart';
 
+/// Maps a free-text place/state string to one of the 16 Malaysian states
+/// (display name), or '' when none recognised. Used to default the saved-list
+/// filter to the trip's state.
+String malaysianStateOf(String input) {
+  final l = input.toLowerCase();
+  const map = {
+    'kuala lumpur': 'Kuala Lumpur',
+    ' kl': 'Kuala Lumpur',
+    'putrajaya': 'Putrajaya',
+    'labuan': 'Labuan',
+    'langkawi': 'Kedah',
+    'kedah': 'Kedah',
+    'pulau pinang': 'Penang',
+    'penang': 'Penang',
+    'malacca': 'Malacca',
+    'melaka': 'Malacca',
+    'johor': 'Johor',
+    'kota kinabalu': 'Sabah',
+    'sabah': 'Sabah',
+    'kuching': 'Sarawak',
+    'sarawak': 'Sarawak',
+    'cameron': 'Pahang',
+    'pahang': 'Pahang',
+    'ipoh': 'Perak',
+    'perak': 'Perak',
+    'selangor': 'Selangor',
+    'negeri sembilan': 'Negeri Sembilan',
+    'terengganu': 'Terengganu',
+    'kelantan': 'Kelantan',
+    'perlis': 'Perlis',
+  };
+  for (final e in map.entries) {
+    if (l.contains(e.key)) return e.value;
+  }
+  return '';
+}
+
 /// The middle step of the AI planning flow.
 ///
 /// Shows AI-suggested attractions (pre-ticked), lets the user remove or add
@@ -86,7 +123,9 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    // Deep-copy so mutations don't affect the parent
+    // Deep-copy so mutations don't affect the parent. Preserve business-listing
+    // identity (businessId/coords/photos) so re-generation keeps owner data and
+    // the saved-picker can show already-added spots as ticked.
     _attractions = widget.suggestions
         .map((a) => AttractionCandidate(
               name: a.name,
@@ -98,6 +137,12 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
               description: a.description,
               isSelected: true,
               activityType: a.activityType,
+              lat: a.lat,
+              lng: a.lng,
+              placeId: a.placeId,
+              businessId: a.businessId,
+              photoUrls: a.photoUrls,
+              image: a.image,
             ))
         .toList();
 
@@ -200,6 +245,42 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
     );
   }
 
+  /// Entry point for the "＋" FAB — lets the traveler pick from their saved
+  /// business listings, or fall through to the manual custom form.
+  void _showAddSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _SavedAttractionsSheet(
+        planState: malaysianStateOf(widget.destination),
+        addedIds: _attractions
+            .where((a) => a.businessId != null)
+            .map((a) => a.businessId!)
+            .toSet(),
+        onPick: (candidate) {
+          setState(() {
+            _attractions.add(candidate);
+            _budgetError = null;
+          });
+        },
+        onUnpick: (listingId) {
+          setState(() {
+            _attractions.removeWhere((a) => a.businessId == listingId);
+            _budgetError = null;
+          });
+        },
+        onAddCustom: () {
+          Navigator.pop(context);
+          _showAddCustomSheet();
+        },
+      ),
+    );
+  }
+
   Future<void> _generatePlan() async {
     if (_selected.isEmpty) {
       _showSnack('Select at least one attraction to continue.');
@@ -262,6 +343,45 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
                         title: a['name']?.toString() ?? '',
                         description: a['description']?.toString() ?? '',
                       );
+          }
+        }
+      }
+
+      // Re-attach business-listing identity (owner address + photos + coords)
+      // onto the matching generated activities, so the saved spot keeps the
+      // owner's authoritative data instead of a Google-by-name lookup.
+      final listingCandidates =
+          _selected.where((c) => c.businessId != null).toList();
+      if (listingCandidates.isNotEmpty && days is List) {
+        String norm(String s) => s.toLowerCase().trim();
+        for (final d in days) {
+          if (d is! Map) continue;
+          final acts = d['activities'];
+          if (acts is! List) continue;
+          for (final a in acts) {
+            if (a is! Map) continue;
+            final an = norm(a['name']?.toString() ?? '');
+            if (an.isEmpty) continue;
+            AttractionCandidate? match;
+            for (final c in listingCandidates) {
+              final cn = norm(c.name);
+              if (cn.isNotEmpty &&
+                  (an == cn || an.contains(cn) || cn.contains(an))) {
+                match = c;
+                break;
+              }
+            }
+            if (match == null) continue;
+            a['location'] = match.location;
+            a['businessId'] = match.businessId;
+            // Keep the AI "about"; surface the owner's own words separately.
+            if (match.description.trim().isNotEmpty) {
+              a['ownerNote'] = match.description;
+            }
+            if (match.lat != null) a['lat'] = match.lat;
+            if (match.lng != null) a['lng'] = match.lng;
+            if (match.placeId != null) a['placeId'] = match.placeId;
+            if (match.photoUrls.isNotEmpty) a['photoUrls'] = match.photoUrls;
           }
         }
       }
@@ -373,15 +493,6 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _isGenerating ? null : _showAddCustomSheet,
-        backgroundColor: kBlue600,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
-          'Add Custom',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-        ),
-      ),
     );
   }
 
@@ -437,6 +548,39 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
                   ],
                 ),
               ),
+              GestureDetector(
+                onTap: _isGenerating ? null : _showAddSheet,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add, color: Color(0xFF4F46E5), size: 18),
+                      SizedBox(width: 4),
+                      Text(
+                        'Add',
+                        style: TextStyle(
+                          color: Color(0xFF4F46E5),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -455,12 +599,14 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
                   ),
                 ),
               ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Tick to keep. Untick to remove. Tap Add for more.',
+                  style: TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ),
             ],
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Tick the attractions you want. Untick to remove. Tap ＋ to add your own.',
-            style: TextStyle(color: Colors.white70, fontSize: 11),
           ),
           if (widget.dietary.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -820,7 +966,8 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
       );
     }
 
-    return Padding(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Row(
         children: [
@@ -1458,4 +1605,332 @@ class _AddCustomSheetState extends State<_AddCustomSheet> {
     _costCtrl.dispose();
     super.dispose();
   }
+}
+
+// ── Saved Attractions Sheet ─────────────────────────────────────────────────────
+
+/// Lets the traveler add attractions they previously saved from business
+/// listings (`users/{uid}/savedAttractions`). Picking one appends an
+/// [AttractionCandidate] so the existing budget/route logic includes it.
+class _SavedAttractionsSheet extends StatefulWidget {
+  final ValueChanged<AttractionCandidate> onPick;
+
+  /// Called with a listing id when the user unticks a previously-added spot.
+  final ValueChanged<String> onUnpick;
+  final VoidCallback onAddCustom;
+
+  /// The trip's state (display name) — saved list defaults to this state.
+  final String planState;
+
+  /// Listing ids already in the attraction list (shown pre-ticked).
+  final Set<String> addedIds;
+
+  const _SavedAttractionsSheet({
+    required this.onPick,
+    required this.onUnpick,
+    required this.onAddCustom,
+    required this.planState,
+    required this.addedIds,
+  });
+
+  @override
+  State<_SavedAttractionsSheet> createState() => _SavedAttractionsSheetState();
+}
+
+class _SavedAttractionsSheetState extends State<_SavedAttractionsSheet> {
+  late final Set<String> _added = {...widget.addedIds};
+  bool _showAll = false;
+
+  String _savedState(Map<String, dynamic> data) {
+    final st = (data['state'] as String?) ?? '';
+    final addr = (data['address'] as String?) ?? '';
+    return malaysianStateOf(st.isNotEmpty ? st : addr);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final stream = uid == null
+        ? null
+        : FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .collection('savedAttractions')
+            .snapshots();
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Add Attraction',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: kSlate800,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: const Icon(Icons.close, size: 20, color: kSlate400),
+                  ),
+                ],
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'FROM YOUR SAVED LISTINGS',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: kSlate500,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Flexible(
+              child: stream == null
+                  ? _empty('Sign in to use saved attractions.')
+                  : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: stream,
+                      builder: (context, snap) {
+                        if (snap.connectionState == ConnectionState.waiting) {
+                          return const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        final all = snap.data?.docs ?? [];
+                        if (all.isEmpty) {
+                          return _empty(
+                            'No saved attractions yet. Discover and save '
+                            'businesses from the Community tab.',
+                          );
+                        }
+                        final ps = widget.planState;
+                        final docs = (ps.isEmpty || _showAll)
+                            ? all
+                            : all
+                                .where((d) => _savedState(d.data()) == ps)
+                                .toList();
+                        return Column(
+                          children: [
+                            if (ps.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _showAll
+                                            ? 'Showing all states'
+                                            : 'Showing $ps only',
+                                        style: const TextStyle(
+                                            fontSize: 11, color: kSlate500),
+                                      ),
+                                    ),
+                                    GestureDetector(
+                                      onTap: () =>
+                                          setState(() => _showAll = !_showAll),
+                                      child: Text(
+                                        _showAll
+                                            ? 'Show $ps only'
+                                            : 'Show all states',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: kBlue600,
+                                            fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            Expanded(
+                              child: docs.isEmpty
+                                  ? _empty(
+                                      'No saved spots in $ps. Tap "Show all '
+                                      'states" to see others.')
+                                  : ListView.separated(
+                                      shrinkWrap: true,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 20),
+                                      itemCount: docs.length,
+                                      separatorBuilder: (_, _) =>
+                                          const SizedBox(height: 8),
+                                      itemBuilder: (_, i) =>
+                                          _savedTile(docs[i].data()),
+                                    ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+            const Divider(height: 1, color: kSlate100),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: widget.onAddCustom,
+                  icon: const Icon(Icons.edit_location_alt_outlined, size: 18),
+                  label: const Text('Add a custom attraction instead'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: kBlue600,
+                    side: const BorderSide(color: kBlue600),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _empty(String msg) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        child: Column(
+          children: [
+            const Icon(Icons.bookmark_border, color: kSlate400, size: 30),
+            const SizedBox(height: 8),
+            Text(
+              msg,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: kSlate500),
+            ),
+          ],
+        ),
+      );
+
+  Widget _savedTile(Map<String, dynamic> data) {
+    final listingId = data['listingId'] as String? ?? '';
+    final name = data['name'] as String? ?? 'Saved attraction';
+    final address = data['address'] as String? ?? '';
+    final category = data['category'] as String? ?? 'sightseeing';
+    final cost = (data['estimatedCost'] as num?)?.toDouble() ?? 0;
+    final desc = data['description'] as String? ?? '';
+    final photo = data['photoUrl'] as String?;
+    final photoUrls = (data['photoUrls'] as List<dynamic>?)?.cast<String>() ??
+        (photo != null && photo.isNotEmpty ? [photo] : <String>[]);
+    final lat = (data['lat'] as num?)?.toDouble();
+    final lng = (data['lng'] as num?)?.toDouble();
+    final placeId = data['placeId'] as String?;
+    final added = _added.contains(listingId);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: added ? kBlue600 : kSlate200),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.all(10),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: photo != null && photo.isNotEmpty
+                ? Image.network(
+                    photo,
+                    width: 44,
+                    height: 44,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _thumb(),
+                  )
+                : _thumb(),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: kSlate800,
+                  ),
+                ),
+                if (address.isNotEmpty)
+                  Text(
+                    address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, color: kSlate500),
+                  ),
+                const SizedBox(height: 2),
+                Text(
+                  cost == 0 ? '🎟️ Free' : '🎟️ MYR ${cost.toStringAsFixed(0)}/pax',
+                  style: const TextStyle(fontSize: 10, color: kGreen700),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          added
+              ? IconButton(
+                  icon: const Icon(Icons.check_circle, color: kGreen600),
+                  tooltip: 'Remove from list',
+                  onPressed: () {
+                    widget.onUnpick(listingId);
+                    setState(() => _added.remove(listingId));
+                  },
+                )
+              : IconButton(
+                  icon: const Icon(Icons.add_circle, color: kBlue600),
+                  onPressed: () {
+                    widget.onPick(AttractionCandidate(
+                      name: name,
+                      location: address,
+                      estimatedCost: cost,
+                      duration: '1h',
+                      isCustom: true,
+                      category: category,
+                      description: desc,
+                      activityType:
+                          classifyActivityType(type: category, title: name),
+                      lat: lat,
+                      lng: lng,
+                      placeId: placeId,
+                      businessId: listingId,
+                      photoUrls: photoUrls,
+                      image: photoUrls.isNotEmpty ? photoUrls.first : null,
+                    ));
+                    setState(() => _added.add(listingId));
+                  },
+                ),
+        ],
+      ),
+    );
+  }
+
+  Widget _thumb() => Container(
+        width: 44,
+        height: 44,
+        color: kSlate100,
+        child: const Icon(Icons.storefront, size: 20, color: kSlate400),
+      );
 }

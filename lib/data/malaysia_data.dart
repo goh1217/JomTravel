@@ -113,6 +113,15 @@ class Activity {
   /// Used for weather-aware rescheduling. Values: 'outdoor' | 'indoor' | 'mixed'.
   final String activityType;
 
+  /// When set, this activity is a published business listing — its details
+  /// (address, photos) are authoritative and must NOT be overridden by a
+  /// Google Places lookup.
+  final String? businessId;
+
+  /// The owner's own description for a business listing, shown as an extra
+  /// "From the owner" section alongside the AI-generated about.
+  final String? ownerNote;
+
   const Activity({
     required this.time,
     required this.title,
@@ -129,6 +138,8 @@ class Activity {
     this.city,
     this.placeId,
     this.activityType = 'mixed',
+    this.businessId,
+    this.ownerNote,
   });
 
   /// Returns a list of photo URLs to show in detail screens (falls back to
@@ -148,6 +159,8 @@ class Activity {
     String? activityType,
     double? lat,
     double? lng,
+    String? businessId,
+    String? ownerNote,
   }) {
     return Activity(
       time: time ?? this.time,
@@ -165,6 +178,8 @@ class Activity {
       city: city ?? this.city,
       placeId: placeId ?? this.placeId,
       activityType: activityType ?? this.activityType,
+      businessId: businessId ?? this.businessId,
+      ownerNote: ownerNote ?? this.ownerNote,
     );
   }
 }

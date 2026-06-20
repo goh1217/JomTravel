@@ -2,8 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import '../../data/malaysia_data.dart';
 import '../../models/attraction_candidate.dart';
+import '../../models/published_journey.dart';
+import '../../services/auth_service.dart';
+import '../../services/journey_service.dart';
+import '../../widgets/publish_journey_dialog.dart';
 import 'attraction_detail_screen.dart';
 import 'route_map_screen.dart';
 import 'attraction_selection_screen.dart';
@@ -18,7 +24,19 @@ const double _kRainWarnThreshold = 60.0;
 
 class ItineraryScreen extends StatefulWidget {
   final TripItinerary itinerary;
-  const ItineraryScreen({super.key, required this.itinerary});
+
+  /// When opened from the Community feed, the screen is read-only: no Edit /
+  /// Publish (the trip isn't the viewer's own). [journeySource] is the published
+  /// journey being previewed, enabling a Clone action instead.
+  final bool readOnly;
+  final PublishedJourney? journeySource;
+
+  const ItineraryScreen({
+    super.key,
+    required this.itinerary,
+    this.readOnly = false,
+    this.journeySource,
+  });
 
   @override
   State<ItineraryScreen> createState() => _ItineraryScreenState();
@@ -159,6 +177,70 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
   TripItinerary get _itin => widget.itinerary;
 
+  /// Publishes this (own) trip to the Community feed. Re-reads the raw trip doc
+  /// so the full generatedPlan + params travel with the published journey.
+  Future<void> _publishTrip() async {
+    final docId = widget.itinerary.id;
+    if (docId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Save the trip before publishing.')),
+      );
+      return;
+    }
+
+    final days = widget.itinerary.days.length;
+    final city = widget.itinerary.destination.split(',').first.trim();
+    final details = await showPublishJourneyDialog(
+      context,
+      defaultTitle: '$days-Day $city Trip',
+    );
+    if (details == null || !mounted) return;
+
+    final auth = Provider.of<AuthService>(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('trips')
+          .doc(docId)
+          .get();
+      if (!snap.exists) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Trip not found.')),
+        );
+        return;
+      }
+      final data = Map<String, dynamic>.from(snap.data()!)..['id'] = docId;
+      await JourneyService().publishTrip(
+        tripData: data,
+        authorId: auth.currentUser?.uid ?? '',
+        authorName: auth.currentUser?.name ?? 'Traveler',
+        title: details.title,
+        description: details.description,
+      );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Published to Community 🎉')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Publish failed: $e')));
+    }
+  }
+
+  /// Clones the previewed shared journey into the viewer's own trips.
+  Future<void> _cloneSharedJourney() async {
+    final journey = widget.journeySource;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (journey == null || uid == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await JourneyService().cloneJourney(journey: journey, uid: uid);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Cloned to My Trips ✅')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Clone failed: $e')));
+    }
+  }
+
   Future<void> _navigateToEditAttractions() async {
     final docId = widget.itinerary.id;
     if (docId == null) {
@@ -242,6 +324,15 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
           )) {
             continue;
           }
+          // Preserve business-listing identity so a re-generate keeps the
+          // owner's address/photos/coords instead of falling back to Google.
+          final isListing = act.businessId != null && act.businessId!.isNotEmpty;
+          final ownerPhotos = isListing
+              ? [act.image, ...act.photos]
+                  .where((u) =>
+                      u.isNotEmpty && !u.contains('photo-1596422846543'))
+                  .toList()
+              : const <String>[];
           candidates.add(
             AttractionCandidate(
               name: title,
@@ -250,8 +341,18 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               duration: act.duration,
               isCustom: true,
               category: act.type,
-              description: act.description,
+              // For listings carry the owner note (feeds the merge); for normal
+              // activities keep the AI description.
+              description: isListing ? (act.ownerNote ?? '') : act.description,
               isSelected: true,
+              lat: act.lat,
+              lng: act.lng,
+              placeId: act.placeId,
+              businessId: act.businessId,
+              photoUrls: ownerPhotos,
+              image: isListing && ownerPhotos.isNotEmpty
+                  ? ownerPhotos.first
+                  : null,
             ),
           );
         }
@@ -701,19 +802,47 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: kBlue700,
-                    side: const BorderSide(color: kBlue600),
+              // Read-only (shared journey from Community): offer Clone instead
+              // of Edit, since the viewer doesn't own this trip.
+              if (widget.readOnly)
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.copy_all, size: 16),
+                    label: const Text('Clone'),
+                    style: FilledButton.styleFrom(backgroundColor: kBlue600),
+                    onPressed: _cloneSharedJourney,
                   ),
-                  onPressed: _navigateToEditAttractions,
+                )
+              else
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: kBlue700,
+                      side: const BorderSide(color: kBlue600),
+                    ),
+                    onPressed: _navigateToEditAttractions,
+                  ),
                 ),
-              ),
             ],
           ),
+          // Own trip: Publish to the Community feed.
+          if (!widget.readOnly) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.ios_share, size: 16),
+                label: const Text('Publish to Community'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: kIndigo600,
+                  side: const BorderSide(color: kIndigo600),
+                ),
+                onPressed: _publishTrip,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           // Day selector
           SingleChildScrollView(
