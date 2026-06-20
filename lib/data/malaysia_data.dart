@@ -122,6 +122,10 @@ class Activity {
   /// "From the owner" section alongside the AI-generated about.
   final String? ownerNote;
 
+  /// Listing business type (e.g. 'Restaurant', 'Cafe') — preserved so an
+  /// edit→re-generate keeps dining intent.
+  final String? businessType;
+
   const Activity({
     required this.time,
     required this.title,
@@ -140,6 +144,7 @@ class Activity {
     this.activityType = 'mixed',
     this.businessId,
     this.ownerNote,
+    this.businessType,
   });
 
   /// Returns a list of photo URLs to show in detail screens (falls back to
@@ -161,6 +166,7 @@ class Activity {
     double? lng,
     String? businessId,
     String? ownerNote,
+    String? businessType,
   }) {
     return Activity(
       time: time ?? this.time,
@@ -180,6 +186,7 @@ class Activity {
       activityType: activityType ?? this.activityType,
       businessId: businessId ?? this.businessId,
       ownerNote: ownerNote ?? this.ownerNote,
+      businessType: businessType ?? this.businessType,
     );
   }
 }

@@ -114,6 +114,7 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
               description: rawDesc,
             );
 
+      final ownerHours = a['operatingHours']?.toString();
       parsedActs.add(Activity(
         time: a['time']?.toString() ?? '',
         title: name,
@@ -122,6 +123,10 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
         type: rawType,
         image: actImage,
         description: rawDesc,
+        // Owner's structured hours take precedence for listing activities.
+        openingHours: (ownerHours != null && ownerHours.trim().isNotEmpty)
+            ? ownerHours
+            : '9:00 AM – 6:00 PM',
         photos: ownerPhotos.length > 1 ? ownerPhotos.sublist(1) : const [],
         lat: lat,
         lng: lng,
@@ -130,6 +135,7 @@ Future<TripItinerary> rebuildItineraryFromFirestore(
         activityType: activityType,
         businessId: businessId,
         ownerNote: a['ownerNote']?.toString(),
+        businessType: a['businessType']?.toString(),
       ));
     }
 

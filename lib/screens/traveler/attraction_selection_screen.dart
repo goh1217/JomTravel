@@ -143,6 +143,8 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
               businessId: a.businessId,
               photoUrls: a.photoUrls,
               image: a.image,
+              businessType: a.businessType,
+              operatingHours: a.operatingHours,
             ))
         .toList();
 
@@ -382,6 +384,12 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
             if (match.lng != null) a['lng'] = match.lng;
             if (match.placeId != null) a['placeId'] = match.placeId;
             if (match.photoUrls.isNotEmpty) a['photoUrls'] = match.photoUrls;
+            if ((match.businessType ?? '').isNotEmpty) {
+              a['businessType'] = match.businessType;
+            }
+            if ((match.operatingHours ?? '').isNotEmpty) {
+              a['operatingHours'] = match.operatingHours;
+            }
           }
         }
       }
@@ -1641,10 +1649,46 @@ class _SavedAttractionsSheetState extends State<_SavedAttractionsSheet> {
   late final Set<String> _added = {...widget.addedIds};
   bool _showAll = false;
 
+  // Memoised availability check per listing id (so it runs once per id).
+  final Map<String, Future<bool>> _availFutures = {};
+
   String _savedState(Map<String, dynamic> data) {
     final st = (data['state'] as String?) ?? '';
     final addr = (data['address'] as String?) ?? '';
     return malaysianStateOf(st.isNotEmpty ? st : addr);
+  }
+
+  /// A saved listing is addable only if it still exists and is approved. A get
+  /// on a deleted (or no-longer-approved) listing throws permission-denied,
+  /// which we treat as unavailable.
+  Future<bool> _isAvailable(String id) async {
+    if (id.isEmpty) return true;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('businesses')
+          .doc(id)
+          .get();
+      return doc.exists && doc.data()?['status'] == 'approved';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Removes a stale bookmark (listing deleted/unapproved) from the user's
+  /// saved list and from the plan if it was added.
+  Future<void> _removeStaleBookmark(String id) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    widget.onUnpick(id);
+    if (mounted) setState(() => _added.remove(id));
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('savedAttractions')
+          .doc(id)
+          .delete();
+    } catch (_) {}
   }
 
   @override
@@ -1828,6 +1872,8 @@ class _SavedAttractionsSheetState extends State<_SavedAttractionsSheet> {
     final name = data['name'] as String? ?? 'Saved attraction';
     final address = data['address'] as String? ?? '';
     final category = data['category'] as String? ?? 'sightseeing';
+    final bizType = data['businessType'] as String? ?? '';
+    final hours = data['operatingHours'] as String? ?? '';
     final cost = (data['estimatedCost'] as num?)?.toDouble() ?? 0;
     final desc = data['description'] as String? ?? '';
     final photo = data['photoUrl'] as String?;
@@ -1890,38 +1936,67 @@ class _SavedAttractionsSheetState extends State<_SavedAttractionsSheet> {
             ),
           ),
           const SizedBox(width: 8),
-          added
-              ? IconButton(
+          FutureBuilder<bool>(
+            future:
+                _availFutures.putIfAbsent(listingId, () => _isAvailable(listingId)),
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Padding(
+                    padding: EdgeInsets.all(4),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
+              }
+              // Listing was deleted or is no longer approved → not addable.
+              if (snap.data == false) {
+                return TextButton.icon(
+                  onPressed: () => _removeStaleBookmark(listingId),
+                  style: TextButton.styleFrom(foregroundColor: kRed500),
+                  icon: const Icon(Icons.block, size: 14),
+                  label: const Text('Unavailable',
+                      style: TextStyle(fontSize: 10)),
+                );
+              }
+              if (added) {
+                return IconButton(
                   icon: const Icon(Icons.check_circle, color: kGreen600),
                   tooltip: 'Remove from list',
                   onPressed: () {
                     widget.onUnpick(listingId);
                     setState(() => _added.remove(listingId));
                   },
-                )
-              : IconButton(
-                  icon: const Icon(Icons.add_circle, color: kBlue600),
-                  onPressed: () {
-                    widget.onPick(AttractionCandidate(
-                      name: name,
-                      location: address,
-                      estimatedCost: cost,
-                      duration: '1h',
-                      isCustom: true,
-                      category: category,
-                      description: desc,
-                      activityType:
-                          classifyActivityType(type: category, title: name),
-                      lat: lat,
-                      lng: lng,
-                      placeId: placeId,
-                      businessId: listingId,
-                      photoUrls: photoUrls,
-                      image: photoUrls.isNotEmpty ? photoUrls.first : null,
-                    ));
-                    setState(() => _added.add(listingId));
-                  },
-                ),
+                );
+              }
+              return IconButton(
+                icon: const Icon(Icons.add_circle, color: kBlue600),
+                onPressed: () {
+                  widget.onPick(AttractionCandidate(
+                    name: name,
+                    location: address,
+                    estimatedCost: cost,
+                    duration: '1h',
+                    isCustom: true,
+                    category: category,
+                    description: desc,
+                    activityType:
+                        classifyActivityType(type: category, title: name),
+                    lat: lat,
+                    lng: lng,
+                    placeId: placeId,
+                    businessId: listingId,
+                    photoUrls: photoUrls,
+                    image: photoUrls.isNotEmpty ? photoUrls.first : null,
+                    businessType: bizType,
+                    operatingHours: hours,
+                  ));
+                  setState(() => _added.add(listingId));
+                },
+              );
+            },
+          ),
         ],
       ),
     );

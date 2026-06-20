@@ -171,12 +171,18 @@ Expected JSON schema:
       );
     }
 
-    final attractionList = approvedAttractions
-        .map(
-          (a) =>
-              '- ${a.name} (${a.location}) | Duration: ${a.duration} | Entry fee: MYR ${a.estimatedCost.toStringAsFixed(0)}/pax | Category: ${a.category}',
-        )
-        .join('\n');
+    final attractionList = approvedAttractions.map((a) {
+      var line =
+          '- ${a.name} (${a.location}) | Duration: ${a.duration} | Cost: MYR ${a.estimatedCost.toStringAsFixed(0)}/pax | Category: ${a.category}';
+      if (a.isDining) {
+        final type =
+            (a.businessType ?? '').isNotEmpty ? a.businessType : 'Dining';
+        line += ' | DINING ($type)';
+        final hours = (a.operatingHours ?? '').replaceAll('\n', '; ').trim();
+        if (hours.isNotEmpty) line += ' | Hours: $hours';
+      }
+      return line;
+    }).join('\n');
 
     final endPointFinal = endpoint.isEmpty ? destination : endpoint;
     final budgetLine = totalBudget != null
@@ -227,7 +233,11 @@ $attractionList
 2. Distribute the approved attractions across the available days respecting the travel pace.
 3. Sequence each day geographically — cluster nearby attractions to minimize transit.
 4. Sequence and time activities logically based on their typical opening hours (e.g., schedule outdoor parks and museums in morning/afternoon, night markets and evening shows in evening, avoid scheduling places when they are likely closed).
-5. You MAY add meal stops (breakfast, lunch, dinner) between attractions — suggest specific local eateries.
+5. Some approved attractions are marked "DINING" (restaurants, cafés, dessert/snack spots). Schedule each DINING spot as an EATING stop, not a sightseeing stop:
+   - A full restaurant → use it as a meal (breakfast, lunch, or dinner); set its time and category to that meal. Do NOT also invent a separate generic meal for that same slot.
+   - A café / dessert / snack spot → use it as a coffee/dessert/snack break (e.g. mid-afternoon or after dinner), NOT a main meal.
+   - ONLY schedule a DINING spot during the hours it is open (its "Hours" field). Let its opening hours decide which meal it suits (e.g. an evening-only place → dinner). If it is closed on a chosen day, move it to a day/meal that fits its hours.
+   You MAY still add extra meal stops at other local eateries to cover any meals not already filled by a DINING spot.
 6. Respect arrivalTime on Day 1 and departureTime on the last day.
 7. If accommodation is specified, the last listed activity of each non-final day = "Return to [accommodation]".
 8. Day 1 first activity MUST be transit from the Starting Point ($origin) directly to the first visiting place/attraction. Do NOT transit to the accommodation first on Day 1 morning (travelers do not check in first).

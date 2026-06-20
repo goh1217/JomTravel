@@ -375,16 +375,33 @@ class _ListingCard extends StatelessWidget {
             const Divider(height: 22),
             Row(
               children: [
-                _miniStat(Icons.visibility, '${listing.viewsThisMonth}', 'views'),
-                const SizedBox(width: 20),
-                _miniStat(Icons.bookmark, '${listing.savesThisMonth}', 'saves'),
+                _miniStat(Icons.visibility, '${listing.viewsThisMonth}', ''),
+                const SizedBox(width: 14),
+                _miniStat(Icons.bookmark, '${listing.savesThisMonth}', ''),
                 const Spacer(),
+                TextButton.icon(
+                  onPressed: () => _confirmDelete(context),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.red,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.delete_outline, size: 16),
+                  label: const Text('Delete'),
+                ),
+                const SizedBox(width: 4),
                 TextButton.icon(
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => CreateListingScreen(existing: listing),
                     ),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: const Icon(Icons.edit, size: 16),
                   label: Text(incomplete ? 'Complete' : 'Edit'),
@@ -395,6 +412,46 @@ class _ListingCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = listing.name.isEmpty ? 'this listing' : '"${listing.name}"';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Delete listing?'),
+        content: Text(
+          'Delete $name permanently? Travelers will no longer discover it, and '
+          'its view/save stats will be lost. Trips that already include it are '
+          'not affected.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('businesses')
+          .doc(listing.id)
+          .delete();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Listing deleted')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Delete failed: $e')));
+    }
   }
 
   Widget _placeholder() => Container(
@@ -413,8 +470,10 @@ class _ListingCard extends StatelessWidget {
           value,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
         ),
-        const SizedBox(width: 3),
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        if (label.isNotEmpty) ...[
+          const SizedBox(width: 3),
+          Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        ],
       ],
     );
   }

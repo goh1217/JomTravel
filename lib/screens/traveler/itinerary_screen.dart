@@ -353,6 +353,8 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
               image: isListing && ownerPhotos.isNotEmpty
                   ? ownerPhotos.first
                   : null,
+              businessType: act.businessType,
+              operatingHours: isListing ? act.openingHours : null,
             ),
           );
         }

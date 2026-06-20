@@ -159,12 +159,51 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           _lng = details.lng;
           if (details.formattedAddress.isNotEmpty) {
             _address = details.formattedAddress;
+            // Auto-detect the Malaysian state from the address and fill the
+            // dropdown.
+            final st = _stateFromAddress(details.formattedAddress);
+            if (st != null) _state = st;
           }
         }
       });
     } finally {
       if (mounted) setState(() => _resolvingPlace = false);
     }
+  }
+
+  /// Detects which of the 16 states an address belongs to, mapped to the exact
+  /// dropdown label. Returns null when none matches.
+  String? _stateFromAddress(String address) {
+    final l = address.toLowerCase();
+    const map = {
+      'kuala lumpur': 'Kuala Lumpur',
+      'putrajaya': 'Putrajaya',
+      'labuan': 'Labuan',
+      'langkawi': 'Kedah',
+      'kedah': 'Kedah',
+      'pulau pinang': 'Penang',
+      'penang': 'Penang',
+      'melaka': 'Malacca',
+      'malacca': 'Malacca',
+      'johor': 'Johor',
+      'kota kinabalu': 'Sabah',
+      'sabah': 'Sabah',
+      'kuching': 'Sarawak',
+      'sarawak': 'Sarawak',
+      'cameron': 'Pahang',
+      'pahang': 'Pahang',
+      'ipoh': 'Perak',
+      'perak': 'Perak',
+      'selangor': 'Selangor',
+      'negeri sembilan': 'Negeri Sembilan',
+      'terengganu': 'Terengganu',
+      'kelantan': 'Kelantan',
+      'perlis': 'Perlis',
+    };
+    for (final e in map.entries) {
+      if (l.contains(e.key) && _states.contains(e.value)) return e.value;
+    }
+    return null;
   }
 
   // ── Photos ─────────────────────────────────────────────────────────────────
@@ -447,8 +486,14 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
         const SizedBox(height: 16),
         _label('Business Type'),
         const SizedBox(height: 6),
-        _dropdown(_businessType, _businessTypes,
-            (v) => setState(() => _businessType = v)),
+        _dropdown(_businessType, _businessTypes, (v) {
+          setState(() {
+            _businessType = v;
+            // Smart default: a restaurant/café is food by default (still
+            // editable below for themed/scenic places).
+            if (v == 'Restaurant' || v == 'Cafe') _category = 'food';
+          });
+        }),
         const SizedBox(height: 16),
         _label('Category'),
         const SizedBox(height: 8),
@@ -723,7 +768,7 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
         ),
         const SizedBox(height: 20),
         ],
-        _label('Entry Cost (MYR / pax)'),
+        _label('Cost per pax (MYR)'),
         const SizedBox(height: 6),
         TextField(
           controller: _costCtrl,
@@ -736,9 +781,11 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           style: const TextStyle(fontSize: 13, color: kSlate800),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Used to estimate travelers\' budget when they add your listing.',
-          style: TextStyle(fontSize: 11, color: kSlate400),
+        Text(
+          _isFood
+              ? 'Typical spend per person (e.g. a meal). Feeds travelers\' budget.'
+              : 'Entry fee per person. Feeds travelers\' budget.',
+          style: const TextStyle(fontSize: 11, color: kSlate400),
         ),
       ],
     );
