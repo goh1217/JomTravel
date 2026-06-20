@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_error_messages.dart';
 import '../../services/auth_service.dart';
+import '../admin/admin_dashboard_screen.dart';
+import '../business/business_dashboard_screen.dart';
+import '../traveler/traveler_shell.dart';
 import 'traveler_register_screen.dart';
 import 'business_register_screen.dart';
 
@@ -57,10 +61,46 @@ class _LoginScreenState extends State<LoginScreen>
     try {
       final authService = Provider.of<AuthService>(context, listen: false);
       await authService.login(_emailController.text, _passwordController.text);
-      // On success the auth state changes and AuthWrapper — the single
-      // gatekeeper — routes the user or shows the blocked screen. Nothing else
-      // to do here (doing it here too was racing AuthWrapper and flashing the
-      // message away).
+
+      // Navigate explicitly. We can't rely on AuthWrapper here because the
+      // logout/register flows replace it via pushAndRemoveUntil, so it may no
+      // longer be mounted. Resolve access the same way AuthWrapper does, then
+      // route by role (or block + sign out).
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) {
+        if (mounted) _showSnackBar('Login failed. Please try again.');
+        return;
+      }
+      final access = await authService.resolveAccess(uid);
+      if (!mounted) return;
+
+      switch (access.status) {
+        case AccessStatus.ok:
+          authService.setUser(access.user!);
+          final home = switch (access.user!.role) {
+            'business_owner' => const BusinessDashboardScreen(),
+            'admin' => const AdminDashboardScreen(),
+            _ => const TravelerShell(),
+          };
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => home),
+            (_) => false,
+          );
+        case AccessStatus.suspended:
+          await authService.logout();
+          if (mounted) {
+            _showSnackBar('Your account has been suspended. Contact support.');
+          }
+        case AccessStatus.deleted:
+          await authService.logout();
+          if (mounted) {
+            _showSnackBar('This account has been removed by an administrator.');
+          }
+        case AccessStatus.missing:
+          await authService.logout();
+          if (mounted) _showSnackBar('This account is no longer available.');
+      }
     } catch (e) {
       if (mounted) _showSnackBar(authErrorMessage(e));
     } finally {

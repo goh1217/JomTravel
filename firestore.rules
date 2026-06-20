@@ -13,6 +13,41 @@ service cloud.firestore {
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
       allow read, write, delete: if isAdmin();
+
+      // A traveler's bookmarked business listings (snapshots used by the
+      // trip-planning "add saved attraction" flow). Only the owner may access.
+      match /savedAttractions/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Marks which published journeys this user has liked (prevents
+      // double-counting). Only the owner may access.
+      match /likedJourneys/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Community-published trip itineraries. Any signed-in user may browse;
+    // only the author may edit/delete; anyone may bump the like/clone counters.
+    match /publishedJourneys/{journeyId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null &&
+                      request.auth.uid == request.resource.data.authorId;
+      allow update, delete: if request.auth != null &&
+                              request.auth.uid == resource.data.authorId;
+      allow update: if request.auth != null &&
+                      request.resource.data.diff(resource.data).affectedKeys()
+                        .hasOnly(['likeCount', 'cloneCount']);
+    }
+
+    // Trips: a traveler owns the trips they create (matched by the userId
+    // field). Owners get full access to their own; admins can read all.
+    match /trips/{tripId} {
+      allow read, update, delete: if request.auth != null &&
+                                     request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null &&
+                      request.auth.uid == request.resource.data.userId;
+      allow read: if isAdmin();
     }
 
     // Blocklist of admin-deleted accounts. A signed-in user may read only their
@@ -28,10 +63,21 @@ service cloud.firestore {
     match /businesses/{businessId} {
       allow read: if request.auth != null &&
                     resource.data.status == 'approved';
+      // Owners can read their own listings at any status (dashboard + analytics).
+      allow read: if request.auth != null &&
+                    request.auth.uid == resource.data.ownerId;
       allow write: if request.auth != null &&
                      request.auth.uid == resource.data.ownerId;
       allow create: if request.auth != null;
       allow read, write: if isAdmin();
+
+      // Any signed-in traveler may bump ONLY the view/save counters on an
+      // approved listing (used for listing-visibility analytics).
+      allow update: if request.auth != null &&
+                      resource.data.status == 'approved' &&
+                      request.resource.data.diff(resource.data).affectedKeys()
+                        .hasOnly(['viewCount', 'saveCount',
+                                  'monthlyViews', 'monthlySaves']);
     }
   }
 }

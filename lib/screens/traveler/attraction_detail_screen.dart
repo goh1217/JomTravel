@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../data/malaysia_data.dart';
 import '../../models/place_details.dart';
@@ -24,6 +25,9 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
   PlaceDetails? _placeDetails;
   bool _isLoading = true;
 
+  /// Owner's description fetched live from the listing (always current).
+  String? _ownerDesc;
+
   Activity get _a => widget.activity;
 
   @override
@@ -33,12 +37,34 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
   }
 
   Future<void> _fetchPlaceDetails() async {
+    // Business-listing activity: owner data (address + Firestore photos) is
+    // authoritative — never override it with a Google Places lookup. Pull the
+    // owner's current description live so it shows even on older plans.
+    if (_a.businessId != null && _a.businessId!.isNotEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('businesses')
+            .doc(_a.businessId!)
+            .get();
+        final desc = doc.data()?['description'] as String?;
+        if (desc != null && desc.trim().isNotEmpty) _ownerDesc = desc;
+      } catch (_) {}
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+
     final service = PlacesService();
     PlaceDetails? details;
     if (_a.placeId != null && _a.placeId!.isNotEmpty) {
       details = await service.fetchPlaceDetails(_a.placeId!);
     } else {
-      details = await service.getPlaceInfo(_a.title, _a.city ?? '');
+      // No exact Place ID (e.g. a custom-entered place). Search using the saved
+      // address as the locality so we resolve the *correct* branch rather than
+      // an arbitrary first match for the bare name.
+      final locality = (_a.city != null && _a.city!.isNotEmpty)
+          ? _a.city!
+          : _a.location;
+      details = await service.getPlaceInfo(_a.title, locality);
     }
     if (mounted) {
       setState(() {
@@ -58,11 +84,19 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
               .toList()
         : _a.gallery;
 
-    final String displayTitle = _placeDetails?.displayName ?? _a.title;
-    final String displayAddress =
-        _placeDetails?.formattedAddress.isNotEmpty == true
-        ? _placeDetails!.formattedAddress
-        : _a.location;
+    // When we have an exact Place ID we trust Google's name/address. Otherwise
+    // (custom-entered place) we honor exactly what the user saved, so the detail
+    // always matches the address they typed.
+    final bool hasExactPlace = _a.placeId != null && _a.placeId!.isNotEmpty;
+    final String displayTitle =
+        hasExactPlace ? (_placeDetails?.displayName ?? _a.title) : _a.title;
+    final String displayAddress = hasExactPlace
+        ? (_placeDetails?.formattedAddress.isNotEmpty == true
+            ? _placeDetails!.formattedAddress
+            : _a.location)
+        : (_a.location.isNotEmpty
+            ? _a.location
+            : (_placeDetails?.formattedAddress ?? ''));
     final String displayAbout =
         _placeDetails?.editorialSummary ?? _a.description;
 
@@ -300,6 +334,41 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                             ),
                           ),
                           const SizedBox(height: 20),
+
+                          if (((_ownerDesc?.trim().isNotEmpty ?? false)
+                              ? _ownerDesc
+                              : _a.ownerNote)?.trim().isNotEmpty ??
+                              false) ...[
+                            _sectionTitle('From the owner'),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: kBlue50,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.verified,
+                                      size: 16, color: kBlue700),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      (_ownerDesc?.trim().isNotEmpty ?? false)
+                                          ? _ownerDesc!
+                                          : _a.ownerNote!,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: kSlate700,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
 
                           _sectionTitle('Opening Hours'),
                           Row(

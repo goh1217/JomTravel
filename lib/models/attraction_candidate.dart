@@ -18,6 +18,20 @@ class AttractionCandidate {
   /// 'outdoor' | 'indoor' | 'mixed' — drives the indoor-only filter.
   final String activityType;
 
+  // ── Business-listing identity ──────────────────────────────────────────────
+  // Populated when this candidate came from a saved business listing, so the
+  // owner's authoritative data survives the AI round-trip (no Google lookup).
+  final double? lat;
+  final double? lng;
+  final String? placeId;
+  final String? businessId;
+  final List<String> photoUrls;
+
+  /// Listing business type (e.g. 'Restaurant', 'Cafe') + opening hours, so the
+  /// AI can slot dining spots as meals/snacks at sensible, open times.
+  final String? businessType;
+  final String? operatingHours;
+
   AttractionCandidate({
     required this.name,
     required this.location,
@@ -29,7 +43,20 @@ class AttractionCandidate {
     this.image,
     this.isSelected = true,
     this.activityType = 'mixed',
+    this.lat,
+    this.lng,
+    this.placeId,
+    this.businessId,
+    this.photoUrls = const [],
+    this.businessType,
+    this.operatingHours,
   });
+
+  /// True when this is a dining/food business (drives meal scheduling).
+  bool get isDining {
+    final t = (businessType ?? '').toLowerCase();
+    return t == 'restaurant' || t == 'cafe' || category.toLowerCase() == 'food';
+  }
 
   /// Constructs from a Gemini JSON map. Falls back to the heuristic when the
   /// AI omitted `activityType`.

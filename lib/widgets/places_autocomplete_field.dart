@@ -8,12 +8,18 @@ class PlacesAutocompleteField extends StatefulWidget {
   final IconData icon;
   final ValueChanged<String> onSelected;
 
+  /// Optional: fired with the Google Place ID when a suggestion is picked from
+  /// the dropdown (not fired for free-typed text). Lets callers resolve
+  /// coordinates / full details via [PlacesService.getPlaceDetails].
+  final ValueChanged<String>? onSelectedPlaceId;
+
   const PlacesAutocompleteField({
     super.key,
     required this.label,
     required this.hint,
     required this.icon,
     required this.onSelected,
+    this.onSelectedPlaceId,
   });
 
   @override
@@ -71,10 +77,8 @@ class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
             final placeId = option['placeId'] ?? '';
 
             widget.onSelected(desc);
-
-            // Fetch place details to finalize session token lifecycle
             if (placeId.isNotEmpty) {
-              await _placesService.getPlaceDetails(placeId);
+              widget.onSelectedPlaceId?.call(placeId);
             }
           },
           fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
