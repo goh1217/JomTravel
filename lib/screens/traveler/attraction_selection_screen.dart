@@ -13,6 +13,7 @@ import '../../utils/trip_rebuild.dart';
 import 'itinerary_screen.dart' hide kSlate300;
 import '../../widgets/places_autocomplete_field.dart';
 import '../../widgets/dietary_badge.dart';
+import '../../widgets/loading_overlay.dart';
 
 /// Maps a free-text place/state string to one of the 16 Malaysian states
 /// (display name), or '' when none recognised. Used to default the saved-list
@@ -487,19 +488,24 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: kSlate50,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            if (_budgetError != null) _buildBudgetAlert(),
-            if (!_holidayLoading && (_holidayFilter?.bannerMessage.isNotEmpty ?? false))
-              _buildHolidayBanner(),
-            _buildBudgetBar(),
-            _buildActivityFilter(),
-            Expanded(child: _buildAttractionList()),
-            _buildFooter(),
-          ],
-        ),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(),
+                if (_budgetError != null) _buildBudgetAlert(),
+                if (!_holidayLoading && (_holidayFilter?.bannerMessage.isNotEmpty ?? false))
+                  _buildHolidayBanner(),
+                _buildBudgetBar(),
+                _buildActivityFilter(),
+                Expanded(child: _buildAttractionList()),
+                _buildFooter(),
+              ],
+            ),
+          ),
+          TravelLoadingOverlay(isVisible: _isGenerating),
+        ],
       ),
     );
   }
