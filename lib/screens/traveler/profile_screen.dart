@@ -372,7 +372,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final stats = [
       {'icon': '✈️', 'value': '$totalTrips', 'label': 'Total Trips'},
       {'icon': '🗺️', 'value': '$statesCount', 'label': 'States'},
-      {'icon': '⭐', 'value': '0', 'label': 'Reviews'},
     ];
 
     return Row(

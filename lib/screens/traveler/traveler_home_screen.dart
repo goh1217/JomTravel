@@ -989,15 +989,7 @@ class _TrendingCard extends StatelessWidget {
 class _PlanByState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    // Derived from shared kMalaysiaStates constants
-    final displayStates = kMalaysiaStates.where((s) => [
-      'kuala-lumpur',
-      'penang',
-      'kedah',
-      'melaka',
-      'pahang',
-      'sabah',
-    ].contains(s.id)).toList();
+    final displayStates = kMalaysiaStates.take(6).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1040,9 +1032,7 @@ class _PlanByState extends StatelessWidget {
                         Text(s.emoji, style: const TextStyle(fontSize: 22)),
                         const SizedBox(height: 4),
                         Text(
-                          s.id == 'kuala-lumpur'
-                              ? 'KL'
-                              : (s.id == 'kedah' ? 'Langkawi' : (s.id == 'pahang' ? 'Cameron' : s.name)),
+                          s.name,
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
