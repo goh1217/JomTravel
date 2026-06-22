@@ -59,7 +59,7 @@ class CommunityScreen extends StatefulWidget {
 }
 
 class _CommunityScreenState extends State<CommunityScreen> {
-  int _tab = 0; // 0 = Journeys, 1 = Local Spots
+  int _tab = 0; // 0 = Journeys, 1 = Business Posts
 
   // Journeys filters
   String _jSearch = '';
@@ -305,7 +305,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
       child: Row(
         children: [
           tab(0, 'Journeys', Icons.public),
-          tab(1, 'Local Spots', Icons.storefront),
+          tab(1, 'Business Posts', Icons.storefront),
         ],
       ),
     );
@@ -552,7 +552,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 }
 
-// ── Local Spots tab ───────────────────────────────────────────────────────────
+// ── Business Posts tab ────────────────────────────────────────────────────────
 
 class _LocalSpotsTab extends StatefulWidget {
   const _LocalSpotsTab();
@@ -615,7 +615,7 @@ class _LocalSpotsTabState extends State<_LocalSpotsTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _searchField('Search local businesses...',
+              _searchField('Search business posts...',
                   (v) => setState(() => _search = v)),
               if (states.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -649,7 +649,7 @@ class _LocalSpotsTabState extends State<_LocalSpotsTab> {
                   child: const Column(children: [
                     Icon(Icons.storefront_outlined, size: 36, color: kSlate400),
                     SizedBox(height: 12),
-                    Text('No local businesses match your filters.',
+                    Text('No business posts match your filters.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13, color: kSlate500)),
                   ]),
@@ -657,7 +657,7 @@ class _LocalSpotsTabState extends State<_LocalSpotsTab> {
               else
                 ...list.map((l) => Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: _LocalSpotCard(listing: l),
+                      child: _LocalSpotCard(key: ValueKey(l.id), listing: l),
                     )),
             ],
           ),
@@ -746,9 +746,97 @@ class _LocalSpotsTabState extends State<_LocalSpotsTab> {
   }
 }
 
-class _LocalSpotCard extends StatelessWidget {
+class _LocalSpotCard extends StatefulWidget {
   final BusinessListing listing;
-  const _LocalSpotCard({required this.listing});
+  const _LocalSpotCard({super.key, required this.listing});
+
+  @override
+  State<_LocalSpotCard> createState() => _LocalSpotCardState();
+}
+
+class _LocalSpotCardState extends State<_LocalSpotCard> {
+  bool _saved = false;
+  bool _busy = false;
+
+  BusinessListing get listing => widget.listing;
+  String? get _uid => FirebaseAuth.instance.currentUser?.uid;
+
+  DocumentReference<Map<String, dynamic>>? get _savedRef {
+    final uid = _uid;
+    if (uid == null) return null;
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .collection('savedAttractions')
+        .doc(listing.id);
+  }
+
+  DocumentReference<Map<String, dynamic>> get _listingRef =>
+      FirebaseFirestore.instance.collection('businesses').doc(listing.id);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+  }
+
+  Future<void> _loadSaved() async {
+    final ref = _savedRef;
+    if (ref == null) return;
+    try {
+      final snap = await ref.get();
+      if (mounted) setState(() => _saved = snap.exists);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleSave() async {
+    final ref = _savedRef;
+    if (ref == null || _busy) return;
+
+    setState(() => _busy = true);
+    final monthField = 'monthlySaves.${BusinessListing.monthKey()}';
+    try {
+      if (_saved) {
+        await ref.delete();
+        await _listingRef.update({
+          'saveCount': FieldValue.increment(-1),
+          monthField: FieldValue.increment(-1),
+        });
+        if (mounted) setState(() => _saved = false);
+      } else {
+        await ref.set({
+          'listingId': listing.id,
+          'name': listing.name,
+          'address': listing.address,
+          'lat': listing.lat,
+          'lng': listing.lng,
+          'placeId': listing.placeId,
+          'category': listing.category,
+          'businessType': listing.businessType,
+          'state': listing.state,
+          'operatingHours': listing.operatingHours,
+          'estimatedCost': listing.estimatedCost,
+          'description': listing.description,
+          'photoUrl': listing.coverPhoto,
+          'photoUrls': listing.photoUrls,
+          'savedAt': FieldValue.serverTimestamp(),
+        });
+        await _listingRef.update({
+          'saveCount': FieldValue.increment(1),
+          monthField: FieldValue.increment(1),
+        });
+        if (mounted) setState(() => _saved = true);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Wishlist update failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -830,6 +918,30 @@ class _LocalSpotCard extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.only(right: 8),
               child: Icon(Icons.chevron_right, color: kSlate400),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: GestureDetector(
+                onTap: _busy ? null : _toggleSave,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: _saved ? kBlue600 : kBlue50,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: _busy
+                      ? const Padding(
+                          padding: EdgeInsets.all(9),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          _saved ? Icons.bookmark : Icons.bookmark_border,
+                          size: 18,
+                          color: _saved ? Colors.white : kBlue600,
+                        ),
+                ),
+              ),
             ),
           ],
         ),
@@ -1047,27 +1159,6 @@ class _JourneyCardState extends State<_JourneyCard> {
                     ),
                     Positioned(
                       top: 10,
-                      left: 10,
-                      child: GestureDetector(
-                        onTap: _busy ? null : _toggleLike,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(60),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            _liked ? Icons.favorite : Icons.favorite_border,
-                            size: 16,
-                            color:
-                                _liked ? const Color(0xFFFC8181) : Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 10,
                       right: 10,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -1124,15 +1215,15 @@ class _JourneyCardState extends State<_JourneyCard> {
                     ],
                     Row(
                       children: [
-                    _meta(Icons.favorite, '${_j.likeCount}'),
-                    const SizedBox(width: 12),
-                    _meta(Icons.copy_all, '${_j.cloneCount}'),
-                    const SizedBox(width: 12),
-                    _meta(Icons.place, '${_j.stopCount} stops'),
-                    const Spacer(),
-                    if (_isAuthor)
-                      GestureDetector(
-                        onTap: _busy ? null : _unpublish,
+                        _meta(Icons.thumb_up, '${_j.likeCount}'),
+                        const SizedBox(width: 12),
+                        _meta(Icons.copy_all, '${_j.cloneCount}'),
+                        const SizedBox(width: 12),
+                        _meta(Icons.place, '${_j.stopCount} stops'),
+                        const Spacer(),
+                        if (_isAuthor)
+                          GestureDetector(
+                            onTap: _busy ? null : _unpublish,
                         child: Container(
                           margin: const EdgeInsets.only(right: 8),
                           padding: const EdgeInsets.all(7),
@@ -1144,6 +1235,36 @@ class _JourneyCardState extends State<_JourneyCard> {
                               size: 16, color: kRed600),
                         ),
                       ),
+                    GestureDetector(
+                      onTap: _busy ? null : _toggleLike,
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: _liked ? kBlue50 : kSlate100,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _liked ? Icons.thumb_up : Icons.thumb_up_outlined,
+                              size: 14,
+                              color: _liked ? kBlue600 : kSlate600,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              _liked ? 'Liked' : 'Like',
+                              style: TextStyle(
+                                color: _liked ? kBlue600 : kSlate600,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                     GestureDetector(
                       onTap: _busy ? null : _clone,
                       child: Container(

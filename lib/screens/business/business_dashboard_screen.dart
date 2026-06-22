@@ -28,7 +28,7 @@ class BusinessDashboardScreen extends StatelessWidget {
               backgroundColor: const Color(0xFF1B6CA8),
               icon: const Icon(Icons.add, color: Colors.white),
               label: const Text(
-                'Create Listing',
+                'Create Post',
                 style: TextStyle(color: Colors.white),
               ),
               onPressed: () => Navigator.push(
@@ -62,7 +62,7 @@ class BusinessDashboardScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'My Listings',
+                            'My Business Posts',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -501,13 +501,13 @@ class _EmptyListings extends StatelessWidget {
               size: 40, color: Color(0xFF94A3B8)),
           const SizedBox(height: 12),
           const Text(
-            'No listings yet',
+          'No business posts yet',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           const Text(
-            'Create your first tourist-attraction listing so travelers can '
-            'discover your business.',
+            'Create your first business post so travelers can discover your '
+            'attraction and save it to their wishlist.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
@@ -515,7 +515,7 @@ class _EmptyListings extends StatelessWidget {
           FilledButton.icon(
             onPressed: onCreate,
             icon: const Icon(Icons.add),
-            label: const Text('Create Listing'),
+            label: const Text('Create Post'),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF1B6CA8),
             ),
