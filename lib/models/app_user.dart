@@ -8,6 +8,10 @@ class AppUser {
   final String? nationality;
   final String? dietaryPreference;
   final bool isSuspended;
+  final String? hometown;
+  final String? budget;
+  final String? pace;
+  final List<String>? interests;
 
   AppUser({
     required this.uid,
@@ -17,12 +21,42 @@ class AppUser {
     this.nationality,
     this.dietaryPreference,
     this.isSuspended = false,
+    this.hometown,
+    this.budget,
+    this.pace,
+    this.interests,
   });
 
   factory AppUser.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>?;
     if (data == null) {
       throw Exception("Document data was null");
+    }
+
+    final String? rawBudget = data['budget']?.toString();
+    final String? budgetVal = rawBudget == null
+        ? null
+        : (['budget', 'moderate', 'luxury'].contains(rawBudget.toLowerCase())
+            ? rawBudget.toLowerCase()
+            : 'moderate');
+
+    final String? rawPace = data['pace']?.toString();
+    final String? paceVal = rawPace == null
+        ? null
+        : (['relaxed', 'balanced', 'packed'].contains(rawPace.toLowerCase())
+            ? rawPace.toLowerCase()
+            : 'balanced');
+
+    List<String>? interestsList;
+    if (data['interests'] is List) {
+      interestsList = (data['interests'] as List)
+          .map((e) => e.toString())
+          .toList();
+    } else if (data['interests'] is String) {
+      final str = data['interests'] as String;
+      if (str.isNotEmpty) {
+        interestsList = str.split(',').map((e) => e.trim()).toList();
+      }
     }
 
     return AppUser(
@@ -33,6 +67,10 @@ class AppUser {
       nationality: data['nationality'],
       dietaryPreference: data['dietaryPreference'],
       isSuspended: data['isSuspended'] ?? false,
+      hometown: data['hometown']?.toString(),
+      budget: budgetVal,
+      pace: paceVal,
+      interests: interestsList,
     );
   }
 }
