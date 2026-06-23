@@ -114,50 +114,120 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasRejected = listings.any((l) => l.status == 'rejected');
+    final rejectedListings =
+        listings.where((l) => l.status == 'rejected').toList();
     final hasPending = listings.any((l) => l.status == 'pending');
-    if (!hasRejected && !hasPending) return const SizedBox.shrink();
 
-    final isRejected = hasRejected;
+    if (rejectedListings.isEmpty && !hasPending) return const SizedBox.shrink();
+
+    if (rejectedListings.isNotEmpty) {
+      return Column(
+        children: rejectedListings
+            .map((l) => _RejectionBanner(listing: l))
+            .toList(),
+      );
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isRejected ? Colors.red[50] : Colors.orange[50],
-          border: Border.all(color: isRejected ? Colors.red : Colors.orange),
-          borderRadius: BorderRadius.circular(8),
+          color: Colors.orange[50],
+          border: Border.all(color: Colors.orange.shade300),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            Icon(
-              isRejected ? Icons.error : Icons.info,
-              color: isRejected ? Colors.red[700] : Colors.orange[700],
-            ),
+            Icon(Icons.info_outline, color: Colors.orange[700]),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isRejected ? 'A listing was rejected' : 'Pending Approval',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: isRejected ? Colors.red : Colors.orange,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isRejected
-                        ? 'Edit and resubmit the rejected listing for review.'
-                        : 'One or more listings are under review by our admin team.',
-                    style: TextStyle(
-                      color: isRejected ? Colors.red[700] : Colors.orange[700],
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+              child: Text(
+                'One or more listings are under review by our admin team.',
+                style: TextStyle(color: Colors.orange[700], fontSize: 13),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RejectionBanner extends StatelessWidget {
+  final BusinessListing listing;
+  const _RejectionBanner({required this.listing});
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = listing.rejectionReason;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.red[50],
+          border: Border.all(color: Colors.red.shade300),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.cancel_outlined, color: Colors.red[700], size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '"${listing.name.isEmpty ? 'Your listing' : listing.name}" was rejected',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.red[700],
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (reason != null && reason.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.shade200),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Reason from admin:',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.red[400],
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      reason,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.red[900],
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              'Please edit and resubmit the listing for review.',
+              style: TextStyle(fontSize: 12, color: Colors.red[600]),
             ),
           ],
         ),

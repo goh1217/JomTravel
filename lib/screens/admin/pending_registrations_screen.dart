@@ -12,8 +12,9 @@ class PendingRegistrationsScreen extends StatelessWidget {
   Future<void> _setStatus(
     BuildContext context,
     String docId,
-    String status,
-  ) async {
+    String status, {
+    String? rejectionReason,
+  }) async {
     try {
       await FirebaseFirestore.instance
           .collection('businesses')
@@ -21,6 +22,9 @@ class PendingRegistrationsScreen extends StatelessWidget {
           .update({
             'status': status,
             'reviewedAt': FieldValue.serverTimestamp(),
+            if (rejectionReason != null && rejectionReason.isNotEmpty)
+              'rejectionReason': rejectionReason,
+            if (status == 'approved') 'rejectionReason': FieldValue.delete(),
           });
       if (context.mounted) {
         adminToast(
@@ -34,31 +38,79 @@ class PendingRegistrationsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _confirmReject(BuildContext context, String docId, String name) async {
-    final ok = await showDialog<bool>(
+  Future<void> _confirmReject(
+      BuildContext context, String docId, String name) async {
+    final reasonController = TextEditingController();
+    final result = await showDialog<String?>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Reject listing?'),
-        content: Text(
-          'Reject “$name”? The owner will need to re-submit to be listed.',
-          style: const TextStyle(color: kSlate600, height: 1.4),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Reject “$name”? The owner will need to re-submit to be listed.',
+              style: const TextStyle(color: kSlate600, height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Reason for rejection (optional)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: kSlate700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: reasonController,
+              maxLines: 3,
+              maxLength: 300,
+              decoration: InputDecoration(
+                hintText:
+                    'e.g. Missing operating hours, incomplete address...',
+                hintStyle:
+                    const TextStyle(fontSize: 13, color: kSlate400),
+                filled: true,
+                fillColor: kSlate50,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: kSlate200),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: kSlate200),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                      BorderSide(color: kRed600.withValues(alpha: 0.6)),
+                ),
+                contentPadding: const EdgeInsets.all(12),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(ctx, null),
             child: const Text('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kRed600),
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () =>
+                Navigator.pop(ctx, reasonController.text.trim()),
             child: const Text('Reject'),
           ),
         ],
       ),
     );
-    if (ok == true && context.mounted) {
-      await _setStatus(context, docId, 'rejected');
+    reasonController.dispose();
+    if (result != null && context.mounted) {
+      await _setStatus(context, docId, 'rejected',
+          rejectionReason: result.isNotEmpty ? result : null);
     }
   }
 
