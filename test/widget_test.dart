@@ -1,30 +1,53 @@
-// This is a basic Flutter widget test.
+// Widget tests for JomTravel.
 //
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+// The app's root (`MyApp`) boots Firebase and listens to auth state, so it
+// can't be pumped in a plain unit-test environment. Instead we test a real,
+// dependency-free presentational widget — the dietary badge shown across the
+// traveler UI — to guard its rendering and its colour/emoji mapping.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:jomtravel/main.dart';
+import 'package:jomtravel/widgets/dietary_badge.dart';
+
+Widget _wrap(Widget child) =>
+    MaterialApp(home: Scaffold(body: Center(child: child)));
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('DietaryBadge.emojiFor', () {
+    test('maps known diets to their emoji', () {
+      expect(DietaryBadge.emojiFor('halal'), '🕌');
+      expect(DietaryBadge.emojiFor('vegetarian'), '🥗');
+      expect(DietaryBadge.emojiFor('vegan'), '🌱');
+      expect(DietaryBadge.emojiFor('gluten-free'), '🌾');
+    });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('is case-insensitive', () {
+      expect(DietaryBadge.emojiFor('HALAL'), '🕌');
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    test('falls back to a generic emoji for unknown diets', () {
+      expect(DietaryBadge.emojiFor('None'), '🍽️');
+      expect(DietaryBadge.emojiFor('anything-else'), '🍽️');
+    });
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  group('DietaryBadge widget', () {
+    testWidgets('renders the diet label and its emoji', (tester) async {
+      await tester.pumpWidget(_wrap(const DietaryBadge(dietary: 'Halal')));
+
+      expect(find.text('Halal'), findsOneWidget);
+      expect(find.text('🕌'), findsOneWidget);
+    });
+
+    testWidgets('renders in compact and onDark variants without error',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrap(const DietaryBadge(dietary: 'Vegan', compact: true, onDark: true)),
+      );
+
+      expect(find.text('Vegan'), findsOneWidget);
+      expect(find.text('🌱'), findsOneWidget);
+    });
   });
 }
