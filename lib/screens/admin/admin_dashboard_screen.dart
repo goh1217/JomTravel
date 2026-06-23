@@ -7,6 +7,7 @@ import '../../services/auth_service.dart';
 import '../../widgets/logout_action.dart';
 import 'admin_settings_screen.dart';
 import 'admin_ui.dart';
+import 'manage_business_posts_screen.dart';
 import 'manage_users_screen.dart';
 import 'pending_registrations_screen.dart';
 import 'reports_screen.dart';
@@ -90,6 +91,16 @@ class AdminDashboardScreen extends StatelessWidget {
                       pending: _count(biz.where('status', isEqualTo: 'pending')),
                       onTap: () =>
                           _go(context, const PendingRegistrationsScreen()),
+                    ),
+                    const SizedBox(height: 12),
+                    AdminActionRow(
+                      icon: Icons.dynamic_feed_outlined,
+                      color: const Color(0xFF0E7490),
+                      tint: const Color(0xFFECFEFF),
+                      title: 'Manage Posts',
+                      subtitle: 'Moderate live community business posts',
+                      onTap: () =>
+                          _go(context, const ManageBusinessPostsScreen()),
                     ),
                     const SizedBox(height: 12),
                     AdminActionRow(
@@ -483,7 +494,7 @@ class _BusinessRow extends StatelessWidget {
       color: kBlue700,
       tint: kBlue50,
       title: 'Manage Businesses',
-      subtitle: 'Review & moderate business listings',
+      subtitle: 'Approve or reject new registrations',
       onTap: onTap,
       trailing: StreamBuilder<int>(
         stream: pending,
