@@ -113,16 +113,27 @@ class AuthService extends ChangeNotifier {
   Future<void> updateTravelerProfile(
     String name,
     String nationality,
-    String dietaryPreference,
-  ) async {
+    String dietaryPreference, {
+    String? hometown,
+    String? budget,
+    String? pace,
+    List<String>? interests,
+  }) async {
     if (_currentUser == null) return;
 
-    await _firestore.collection('users').doc(_currentUser!.uid).update({
+    final updateData = <String, dynamic>{
       'name': name,
       'nationality': nationality,
       'dietaryPreference': dietaryPreference,
       'updatedAt': FieldValue.serverTimestamp(),
-    });
+    };
+
+    if (hometown != null) updateData['hometown'] = hometown;
+    if (budget != null) updateData['budget'] = budget;
+    if (pace != null) updateData['pace'] = pace;
+    if (interests != null) updateData['interests'] = interests;
+
+    await _firestore.collection('users').doc(_currentUser!.uid).update(updateData);
 
     // Fetch and update local model
     _currentUser = await getCurrentUserProfile(_currentUser!.uid);

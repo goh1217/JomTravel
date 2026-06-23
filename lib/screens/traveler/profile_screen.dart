@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/malaysia_data.dart';
+import '../../data/my_state_holidays.dart';
 import '../../services/auth_service.dart';
 import '../../utils/trip_rebuild.dart';
 import '../auth/login_screen.dart';
@@ -33,6 +34,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _expandedSection;
   bool _saving = false;
   bool _saved = false;
+  bool _initialized = false;
 
   static const _nationalities = [
     'Malaysian',
@@ -80,12 +82,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     final user = Provider.of<AuthService>(context, listen: false).currentUser;
     _nameCtrl = TextEditingController(text: user?.name ?? '');
-    _hometownCtrl = TextEditingController(text: 'Kuala Lumpur');
+    _hometownCtrl = TextEditingController(text: user?.hometown ?? '');
     _selectedNationality = user?.nationality ?? 'Malaysian';
     final rawDiet = user?.dietaryPreference ?? 'None';
     _selectedDiet = rawDiet == 'No Restrictions'
         ? 'None'
         : (_dietOptions.contains(rawDiet) ? rawDiet : 'None');
+    _budget = user?.budget ?? 'moderate';
+    _pace = user?.pace ?? 'balanced';
+    if (user?.interests != null) {
+      _interests.clear();
+      _interests.addAll(user!.interests!);
+    }
   }
 
   @override
@@ -107,6 +115,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _nameCtrl.text.trim(),
         _selectedNationality,
         _selectedDiet,
+        hometown: _hometownCtrl.text.trim(),
+        budget: _budget,
+        pace: _pace,
+        interests: _interests,
       );
       setState(() => _saved = true);
       Future.delayed(const Duration(seconds: 2), () {
@@ -141,64 +153,113 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = Provider.of<AuthService>(context).currentUser;
+    
+    // Asynchronously loaded AppUser initialization once
+    if (user != null && !_initialized) {
+      _nameCtrl.text = user.name;
+      _hometownCtrl.text = user.hometown ?? '';
+      _selectedNationality = user.nationality ?? 'Malaysian';
+      final rawDiet = user.dietaryPreference ?? 'None';
+      _selectedDiet = rawDiet == 'No Restrictions'
+          ? 'None'
+          : (_dietOptions.contains(rawDiet) ? rawDiet : 'None');
+      _budget = user.budget ?? 'moderate';
+      _pace = user.pace ?? 'balanced';
+      if (user.interests != null) {
+        _interests.clear();
+        _interests.addAll(user.interests!);
+      }
+      _initialized = true;
+    }
+
     final name = _nameCtrl.text.isNotEmpty
         ? _nameCtrl.text
         : (user?.name ?? 'Traveler');
+    final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
       backgroundColor: kSlate50,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              _buildHero(name, user?.email ?? ''),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 16),
-                    _buildStats(),
-                    const SizedBox(height: 12),
-                    _buildStatesExplored(),
-                    const SizedBox(height: 12),
-                    _buildTravelHistory(),
-                    const SizedBox(height: 12),
-                    _buildExpandable(
-                      key: 'info',
-                      icon: Icons.person,
-                      iconColor: kBlue600,
-                      iconBg: kBlue100,
-                      title: 'Basic Information',
-                      child: _buildBasicInfo(),
+        child: StreamBuilder<QuerySnapshot>(
+          stream: uid == null
+              ? const Stream.empty()
+              : FirebaseFirestore.instance
+                  .collection('trips')
+                  .where('userId', isEqualTo: uid)
+                  .snapshots(),
+          builder: (context, tripsSnapshot) {
+            final tripsDocs = tripsSnapshot.data?.docs ?? [];
+            
+            // Calculate stats
+            final totalTrips = tripsDocs.length;
+            final exploredStates = <MalaysiaState>{};
+            for (final doc in tripsDocs) {
+              final data = doc.data() as Map<String, dynamic>?;
+              if (data == null) continue;
+              final dest = data['destination']?.toString() ?? '';
+              final stateId = resolveStateId(dest);
+              if (stateId != 'custom' && stateId.isNotEmpty) {
+                final match = kMalaysiaStates.firstWhere(
+                  (s) => s.id == stateId,
+                  orElse: () => MalaysiaState(stateId, stateId, '📍', '', ''),
+                );
+                exploredStates.add(match);
+              }
+            }
+
+            return SingleChildScrollView(
+              child: Column(
+                children: [
+                  _buildHero(name, user?.email ?? '', _hometownCtrl.text),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 16),
+                        _buildStats(totalTrips, exploredStates.length),
+                        const SizedBox(height: 12),
+                        _buildStatesExplored(exploredStates.toList()),
+                        const SizedBox(height: 12),
+                        _buildTravelHistory(tripsSnapshot),
+                        const SizedBox(height: 12),
+                        _buildExpandable(
+                          key: 'info',
+                          icon: Icons.person,
+                          iconColor: kBlue600,
+                          iconBg: kBlue100,
+                          title: 'Basic Information',
+                          child: _buildBasicInfo(),
+                        ),
+                        const SizedBox(height: 8),
+                        _buildExpandable(
+                          key: 'prefs',
+                          icon: Icons.account_balance_wallet,
+                          iconColor: kPurple500,
+                          iconBg: const Color(0xFFF3E8FF),
+                          title: 'Travel Preferences',
+                          child: _buildPrefs(),
+                        ),
+                        const SizedBox(height: 8),
+                        _buildExpandable(
+                          key: 'taste',
+                          icon: Icons.restaurant,
+                          iconColor: kGreen500,
+                          iconBg: kGreen100,
+                          title: 'Dietary & Interests',
+                          child: _buildTaste(),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildSaveButton(),
+                        const SizedBox(height: 8),
+                        _buildLogoutButton(),
+                        const SizedBox(height: 24),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    _buildExpandable(
-                      key: 'prefs',
-                      icon: Icons.account_balance_wallet,
-                      iconColor: kPurple500,
-                      iconBg: const Color(0xFFF3E8FF),
-                      title: 'Travel Preferences',
-                      child: _buildPrefs(),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildExpandable(
-                      key: 'taste',
-                      icon: Icons.restaurant,
-                      iconColor: kGreen500,
-                      iconBg: kGreen100,
-                      title: 'Dietary & Interests',
-                      child: _buildTaste(),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildSaveButton(),
-                    const SizedBox(height: 8),
-                    _buildLogoutButton(),
-                    const SizedBox(height: 24),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -206,7 +267,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // ── Hero ───────────────────────────────────────────────────────────────────
 
-  Widget _buildHero(String name, String email) {
+  Widget _buildHero(String name, String email, String hometown) {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -275,17 +336,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(
-                        Icons.location_on,
-                        size: 11,
-                        color: Color(0xFF60A5FA),
-                      ),
-                      const SizedBox(width: 3),
-                      const Text(
-                        'Kuala Lumpur',
-                        style: TextStyle(color: kSlate400, fontSize: 11),
-                      ),
-                      const SizedBox(width: 10),
+                      if (hometown.isNotEmpty) ...[
+                        const Icon(
+                          Icons.location_on,
+                          size: 11,
+                          color: Color(0xFF60A5FA),
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          hometown,
+                          style: const TextStyle(color: kSlate400, fontSize: 11),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
                       const Text('🇲🇾', style: TextStyle(fontSize: 12)),
                       const SizedBox(width: 3),
                       Text(
@@ -305,12 +368,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // ── Stats ──────────────────────────────────────────────────────────────────
 
-  Widget _buildStats() {
-    const stats = [
-      {'icon': '✈️', 'value': '9', 'label': 'Total Trips'},
-      {'icon': '🗺️', 'value': '7', 'label': 'States'},
-      {'icon': '⏰', 'value': '31h', 'label': 'Time Saved'},
-      {'icon': '⭐', 'value': '14', 'label': 'Reviews'},
+  Widget _buildStats(int totalTrips, int statesCount) {
+    final stats = [
+      {'icon': '✈️', 'value': '$totalTrips', 'label': 'Total Trips'},
+      {'icon': '🗺️', 'value': '$statesCount', 'label': 'States'},
     ];
 
     return Row(
@@ -359,17 +420,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // ── States explored ────────────────────────────────────────────────────────
 
-  Widget _buildStatesExplored() {
-    const explored = [
-      {'name': 'KL', 'emoji': '🏙️'},
-      {'name': 'Penang', 'emoji': '🎨'},
-      {'name': 'Selangor', 'emoji': '🌆'},
-      {'name': 'Kedah', 'emoji': '⛵'},
-      {'name': 'Melaka', 'emoji': '🏛️'},
-      {'name': 'Pahang', 'emoji': '🌿'},
-      {'name': 'Johor', 'emoji': '🦁'},
-    ];
-
+  Widget _buildStatesExplored(List<MalaysiaState> explored) {
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,44 +440,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: explored
-                .map(
-                  (s) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: kBlue50,
-                      border: Border.all(color: kBlue200),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(s['emoji']!, style: const TextStyle(fontSize: 12)),
-                        const SizedBox(width: 4),
-                        Text(
-                          s['name']!,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: kBlue700,
+          if (explored.isEmpty)
+            const Text(
+              'No states explored yet. Plan your first trip!',
+              style: TextStyle(fontSize: 11, color: kSlate400),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: explored
+                  .map(
+                    (s) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: kBlue50,
+                        border: Border.all(color: kBlue200),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(s.emoji, style: const TextStyle(fontSize: 12)),
+                          const SizedBox(width: 4),
+                          Text(
+                            s.name,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: kBlue700,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                )
-                .toList(),
-          ),
+                  )
+                  .toList(),
+            ),
           const SizedBox(height: 8),
-          const Text(
-            '9 more states to explore! 🇲🇾',
-            style: TextStyle(fontSize: 10, color: kSlate400),
+          Text(
+            '${kMalaysiaStates.length - explored.length} more states to explore! 🇲🇾',
+            style: const TextStyle(fontSize: 10, color: kSlate400),
           ),
         ],
       ),
@@ -435,7 +492,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // ── Travel history ──────────────────────────────────────────────────
 
-  Widget _buildTravelHistory() {
+  Widget _buildTravelHistory(AsyncSnapshot<QuerySnapshot> snap) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     return _card(
       child: Column(
@@ -477,173 +534,174 @@ class _ProfileScreenState extends State<ProfileScreen> {
               'Sign in to view your trips',
               style: TextStyle(fontSize: 12, color: kSlate400),
             )
-          else
-            StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('trips')
-                  .where('userId', isEqualTo: uid)
-                  .snapshots(),
-              builder: (context, snap) {
-                if (snap.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(12),
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  );
-                }
-                final docs = snap.data?.docs ?? [];
-                if (docs.isEmpty) {
-                  return GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MyTripsScreen()),
-                    ),
-                    child: const Text(
-                      'No trips yet. Tap to plan your first!',
-                      style: TextStyle(fontSize: 12, color: kSlate400),
-                    ),
-                  );
-                }
-                // Sort by createdAt descending in memory
-                final sortedDocs = List<QueryDocumentSnapshot>.from(docs)
-                  ..sort((a, b) {
-                    final aTime =
-                        (a.data() as Map<String, dynamic>)['createdAt']
-                            as Timestamp?;
-                    final bTime =
-                        (b.data() as Map<String, dynamic>)['createdAt']
-                            as Timestamp?;
-                    if (aTime == null && bTime == null) return 0;
-                    if (aTime == null) return 1;
-                    if (bTime == null) return -1;
-                    return bTime.compareTo(aTime);
-                  });
-                final limitedDocs = sortedDocs.take(4).toList();
-                return Column(
-                  children: limitedDocs.map((d) {
-                    final info = TripCardInfo.fromFirestore(
-                      d.id,
-                      d.data() as Map<String, dynamic>,
-                    );
-                    return GestureDetector(
-                      onTap: () async {
-                        showDialog(
-                          context: context,
-                          barrierDismissible: false,
-                          builder: (_) => const Center(
-                            child: Card(
-                              child: Padding(
-                                padding: EdgeInsets.all(20),
-                                child: CircularProgressIndicator(),
-                              ),
-                            ),
-                          ),
-                        );
-                        try {
-                          final itinerary = await rebuildItineraryFromFirestore(
-                            info.rawDoc,
-                            fetchPhotos: true,
-                          );
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    ItineraryScreen(itinerary: itinerary),
-                              ),
-                            );
-                          }
-                        } catch (e) {
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Failed to load trip: $e'),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: SizedBox(
-                                width: 48,
-                                height: 48,
-                                child: Image.network(
-                                  info.coverImageUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
-                                      Container(color: kSlate200),
-                                  loadingBuilder: (_, child, p) => p == null
-                                      ? child
-                                      : Container(color: kSlate100),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    info.destination,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: kSlate700,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${info.startDate} – ${info.endDate}  •  ${info.travelers} pax',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: kSlate400,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: kGreen50,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${info.durationDays}d',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: kGreen700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.chevron_right,
-                              size: 14,
-                              color: kSlate300,
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
+          else ...[
+            if (snap.hasError)
+              const Text(
+                'Error loading trips',
+                style: TextStyle(fontSize: 12, color: kSlate400),
+              )
+            else if (snap.connectionState == ConnectionState.waiting)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else
+              _buildTravelHistoryList(snap.data?.docs ?? []),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildTravelHistoryList(List<QueryDocumentSnapshot> docs) {
+    if (docs.isEmpty) {
+      return GestureDetector(
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const MyTripsScreen()),
+        ),
+        child: const Text(
+          'No trips yet. Tap to plan your first!',
+          style: TextStyle(fontSize: 12, color: kSlate400),
+        ),
+      );
+    }
+    // Sort by createdAt descending in memory
+    final sortedDocs = List<QueryDocumentSnapshot>.from(docs)
+      ..sort((a, b) {
+        final aTime =
+            (a.data() as Map<String, dynamic>)['createdAt']
+                as Timestamp?;
+        final bTime =
+            (b.data() as Map<String, dynamic>)['createdAt']
+                as Timestamp?;
+        if (aTime == null && bTime == null) return 0;
+        if (aTime == null) return 1;
+        if (bTime == null) return -1;
+        return bTime.compareTo(aTime);
+      });
+    final limitedDocs = sortedDocs.take(4).toList();
+    return Column(
+      children: limitedDocs.map((d) {
+        final info = TripCardInfo.fromFirestore(
+          d.id,
+          d.data() as Map<String, dynamic>,
+        );
+        return GestureDetector(
+          onTap: () async {
+            showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => const Center(
+                child: Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: CircularProgressIndicator(),
+                  ),
+                ),
+              ),
+            );
+            try {
+              final itinerary = await rebuildItineraryFromFirestore(
+                info.rawDoc,
+                fetchPhotos: true,
+              );
+              if (mounted) {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ItineraryScreen(itinerary: itinerary),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (mounted) {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Failed to load trip: $e'),
+                  ),
+                );
+              }
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Image.network(
+                      info.coverImageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (ctx, err, stack) =>
+                          Container(color: kSlate200),
+                      loadingBuilder: (ctx, child, progress) => progress == null
+                          ? child
+                          : Container(color: kSlate100),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        info.destination,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: kSlate700,
+                        ),
+                      ),
+                      Text(
+                        '${info.startDate} – ${info.endDate}  •  ${info.travelers} pax',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: kSlate400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: kGreen50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${info.durationDays}d',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: kGreen700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 14,
+                  color: kSlate300,
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 

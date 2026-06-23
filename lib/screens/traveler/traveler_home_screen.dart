@@ -737,12 +737,12 @@ class _FirebaseTripCard extends StatelessWidget {
                 Image.network(
                   info.coverImageUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (ctx, err, stack) => Container(
                     color: kSlate200,
                     child: const Icon(Icons.image, color: kSlate400),
                   ),
-                  loadingBuilder: (_, child, p) =>
-                      p == null ? child : Container(color: kSlate100),
+                  loadingBuilder: (ctx, child, progress) =>
+                      progress == null ? child : Container(color: kSlate100),
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
@@ -987,17 +987,10 @@ class _TrendingCard extends StatelessWidget {
 // ── Plan by State ─────────────────────────────────────────────────────────────
 
 class _PlanByState extends StatelessWidget {
-  static const _states = [
-    {'id': 'kuala-lumpur', 'name': 'KL', 'emoji': '🏙️'},
-    {'id': 'penang', 'name': 'Penang', 'emoji': '🎨'},
-    {'id': 'kedah', 'name': 'Langkawi', 'emoji': '⛵'},
-    {'id': 'melaka', 'name': 'Melaka', 'emoji': '🏛️'},
-    {'id': 'pahang', 'name': 'Cameron', 'emoji': '🌿'},
-    {'id': 'sabah', 'name': 'Sabah', 'emoji': '🏔️'},
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final displayStates = kMalaysiaStates.take(6).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1017,7 +1010,7 @@ class _PlanByState extends StatelessWidget {
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
           childAspectRatio: 1.2,
-          children: _states
+          children: displayStates
               .map(
                 (s) => GestureDetector(
                   onTap: () => Navigator.push(
@@ -1036,10 +1029,10 @@ class _PlanByState extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(s['emoji']!, style: const TextStyle(fontSize: 22)),
+                        Text(s.emoji, style: const TextStyle(fontSize: 22)),
                         const SizedBox(height: 4),
                         Text(
-                          s['name']!,
+                          s.name,
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -1129,11 +1122,11 @@ Widget _netImg(String url) {
   return Image.network(
     url,
     fit: BoxFit.cover,
-    errorBuilder: (_, __, ___) => Container(
+    errorBuilder: (ctx, err, stack) => Container(
       color: kSlate200,
       child: const Icon(Icons.image, color: kSlate400),
     ),
-    loadingBuilder: (_, child, p) =>
-        p == null ? child : Container(color: kSlate100),
+    loadingBuilder: (ctx, child, progress) =>
+        progress == null ? child : Container(color: kSlate100),
   );
 }
