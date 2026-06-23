@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -45,8 +47,12 @@ class AdminDashboardScreen extends StatelessWidget {
                 kpis: [
                   _Kpi('Users', _count(users), Icons.groups_outlined,
                       const Color(0xFF38BDF8)),
-                  _Kpi('Businesses', _count(biz), Icons.storefront_outlined,
-                      const Color(0xFF34D399)),
+                  _Kpi(
+                    'Active',
+                    _count(biz.where('status', isEqualTo: 'approved')),
+                    Icons.storefront_outlined,
+                    const Color(0xFF34D399),
+                  ),
                   _Kpi(
                     'Pending',
                     _count(biz.where('status', isEqualTo: 'pending')),
@@ -87,7 +93,8 @@ class AdminDashboardScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     _BusinessRow(
-                      pending: _count(biz.where('status', isEqualTo: 'pending')),
+                      pending:
+                          _count(biz.where('status', isEqualTo: 'pending')),
                       onTap: () =>
                           _go(context, const PendingRegistrationsScreen()),
                     ),
@@ -111,6 +118,15 @@ class AdminDashboardScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 28),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: AdminSectionLabel('Recent Activity'),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: _ActivityFeed(),
               ),
               const SizedBox(height: 28),
               const Center(
@@ -170,7 +186,6 @@ class _Hero extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // Faint concentric "radar" motif, top-right.
           Positioned(
             right: -40,
             top: -50,
@@ -184,7 +199,6 @@ class _Hero extends StatelessWidget {
                   const _AdminBadge(),
                   const Spacer(),
                   Theme(
-                    // Make the shared red logout icon white on the gradient.
                     data: Theme.of(context).copyWith(
                       iconTheme: const IconThemeData(color: Colors.white),
                     ),
@@ -233,14 +247,13 @@ class _Hero extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 20),
-              // KPI strip — white cards floating on the gradient.
               SizedBox(
                 height: 104,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   itemCount: kpis.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
                   itemBuilder: (_, i) => _KpiCard(kpi: kpis[i]),
                 ),
               ),
@@ -263,9 +276,9 @@ class _AdminBadge extends StatelessWidget {
         color: Colors.white.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
+      child: const Row(
         mainAxisSize: MainAxisSize.min,
-        children: const [
+        children: [
           Icon(Icons.shield_outlined, size: 14, color: Colors.white),
           SizedBox(width: 6),
           Text(
@@ -283,7 +296,6 @@ class _AdminBadge extends StatelessWidget {
   }
 }
 
-/// Wraps [LogoutAction] but forces the icon white for the hero.
 class _WhiteLogout extends StatelessWidget {
   const _WhiteLogout();
   @override
@@ -381,7 +393,7 @@ class _Rings extends StatelessWidget {
   }
 }
 
-// ── Pending banner ───────────────────────────────────────────────────────────
+// ── Pending banner ────────────────────────────────────────────────────────────
 
 class _PendingBanner extends StatelessWidget {
   final Stream<int> stream;
@@ -470,7 +482,276 @@ class _PendingBanner extends StatelessWidget {
   }
 }
 
-/// Manage-businesses row with a live pending count badge.
+// ── Recent Activity feed ──────────────────────────────────────────────────────
+
+enum _ActivityType { bizSubmitted, bizApproved, bizRejected, userJoined }
+
+class _ActivityEvent {
+  final _ActivityType type;
+  final String title;
+  final String subtitle;
+  final DateTime time;
+
+  const _ActivityEvent({
+    required this.type,
+    required this.title,
+    required this.subtitle,
+    required this.time,
+  });
+
+  IconData get icon => switch (type) {
+        _ActivityType.bizSubmitted => Icons.storefront_outlined,
+        _ActivityType.bizApproved => Icons.check_circle_outline,
+        _ActivityType.bizRejected => Icons.cancel_outlined,
+        _ActivityType.userJoined => Icons.person_add_alt_1_outlined,
+      };
+
+  Color get color => switch (type) {
+        _ActivityType.bizSubmitted => const Color(0xFF38BDF8),
+        _ActivityType.bizApproved => const Color(0xFF34D399),
+        _ActivityType.bizRejected => const Color(0xFFFB7185),
+        _ActivityType.userJoined => const Color(0xFFA78BFA),
+      };
+
+  Color get tint => switch (type) {
+        _ActivityType.bizSubmitted => const Color(0xFFE0F2FE),
+        _ActivityType.bizApproved => const Color(0xFFD1FAE5),
+        _ActivityType.bizRejected => const Color(0xFFFFE4E6),
+        _ActivityType.userJoined => const Color(0xFFEDE9FE),
+      };
+}
+
+String _relativeTime(DateTime dt) {
+  final diff = DateTime.now().difference(dt);
+  if (diff.inSeconds < 60) return 'just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  if (diff.inDays == 1) return 'Yesterday';
+  if (diff.inDays < 7) return '${diff.inDays}d ago';
+  return '${dt.day}/${dt.month}/${dt.year}';
+}
+
+/// Merges three real-time Firestore streams into a single activity feed.
+class _ActivityFeed extends StatefulWidget {
+  const _ActivityFeed();
+
+  @override
+  State<_ActivityFeed> createState() => _ActivityFeedState();
+}
+
+class _ActivityFeedState extends State<_ActivityFeed> {
+  final _controller = StreamController<List<_ActivityEvent>>.broadcast();
+  final List<StreamSubscription<dynamic>> _subs = [];
+
+  List<_ActivityEvent> _bizSubmitted = [];
+  List<_ActivityEvent> _bizReviewed = [];
+  List<_ActivityEvent> _usersJoined = [];
+
+  void _push() {
+    if (!_controller.isClosed) {
+      final all = [..._bizSubmitted, ..._bizReviewed, ..._usersJoined];
+      all.sort((a, b) => b.time.compareTo(a.time));
+      _controller.add(all.take(12).toList());
+    }
+  }
+
+  static String _bizName(Map<String, dynamic> d) {
+    final n = (d['businessName'] as String?) ?? (d['name'] as String?) ?? '';
+    return n.trim().isNotEmpty ? n.trim() : 'Unnamed business';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final fs = FirebaseFirestore.instance;
+
+    // Stream 1 – new business submissions
+    _subs.add(
+      fs
+          .collection('businesses')
+          .orderBy('createdAt', descending: true)
+          .limit(8)
+          .snapshots()
+          .listen((snap) {
+        _bizSubmitted = snap.docs.map((doc) {
+          final d = doc.data();
+          final ts =
+              (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+          return _ActivityEvent(
+            type: _ActivityType.bizSubmitted,
+            title: _bizName(d),
+            subtitle: 'Submitted for review',
+            time: ts,
+          );
+        }).toList();
+        _push();
+      }),
+    );
+
+    // Stream 2 – reviewed (approved / rejected) businesses
+    _subs.add(
+      fs
+          .collection('businesses')
+          .orderBy('reviewedAt', descending: true)
+          .limit(8)
+          .snapshots()
+          .listen((snap) {
+        _bizReviewed = snap.docs.map((doc) {
+          final d = doc.data();
+          final ts =
+              (d['reviewedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+          final approved = (d['status'] as String?) == 'approved';
+          return _ActivityEvent(
+            type: approved
+                ? _ActivityType.bizApproved
+                : _ActivityType.bizRejected,
+            title: _bizName(d),
+            subtitle: approved ? 'Listing approved' : 'Listing rejected',
+            time: ts,
+          );
+        }).toList();
+        _push();
+      }),
+    );
+
+    // Stream 3 – new user registrations
+    _subs.add(
+      fs
+          .collection('users')
+          .orderBy('createdAt', descending: true)
+          .limit(8)
+          .snapshots()
+          .listen((snap) {
+        _usersJoined = snap.docs.map((doc) {
+          final d = doc.data() as Map<String, dynamic>;
+          final ts =
+              (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+          final name = (d['name'] as String?)?.trim();
+          return _ActivityEvent(
+            type: _ActivityType.userJoined,
+            title: (name?.isNotEmpty == true) ? name! : 'New user',
+            subtitle: 'Joined JomTravel',
+            time: ts,
+          );
+        }).toList();
+        _push();
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _controller.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<_ActivityEvent>>(
+      stream: _controller.stream,
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        }
+        final events = snap.data!;
+        if (events.isEmpty) {
+          return const AdminCard(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Text(
+                  'No recent activity',
+                  style: TextStyle(color: kSlate400, fontSize: 13),
+                ),
+              ),
+            ),
+          );
+        }
+        return AdminCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (int i = 0; i < events.length; i++) ...[
+                if (i > 0)
+                  const Divider(
+                    height: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: kSlate100,
+                  ),
+                _ActivityRow(event: events[i]),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ActivityRow extends StatelessWidget {
+  final _ActivityEvent event;
+  const _ActivityRow({required this.event});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: event.tint,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(event.icon, size: 18, color: event.color),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  event.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: kSlate800,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  event.subtitle,
+                  style: const TextStyle(fontSize: 11.5, color: kSlate500),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            _relativeTime(event.time),
+            style: const TextStyle(fontSize: 11, color: kSlate400),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Manage-businesses row ─────────────────────────────────────────────────────
+
 class _BusinessRow extends StatelessWidget {
   final Stream<int> pending;
   final VoidCallback onTap;
