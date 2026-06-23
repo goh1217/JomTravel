@@ -372,3 +372,246 @@ class _TravelLoadingOverlayState extends State<TravelLoadingOverlay>
     );
   }
 }
+
+/// Celebratory burst shown for ~1.5s once an AI trip plan is ready, right
+/// before the itinerary screen is revealed. Pops a checkmark with an elastic
+/// scale, a radiating ring, and a confetti shower in the app's accent colours.
+class TripReadyOverlay extends StatefulWidget {
+  final bool isVisible;
+  final String destination;
+
+  const TripReadyOverlay({
+    super.key,
+    required this.isVisible,
+    required this.destination,
+  });
+
+  @override
+  State<TripReadyOverlay> createState() => _TripReadyOverlayState();
+}
+
+class _TripReadyOverlayState extends State<TripReadyOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  );
+  final List<_Confetti> _pieces = _buildConfetti();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isVisible) _c.forward(from: 0);
+  }
+
+  @override
+  void didUpdateWidget(covariant TripReadyOverlay old) {
+    super.didUpdateWidget(old);
+    if (widget.isVisible && !old.isVisible) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  static List<_Confetti> _buildConfetti() {
+    final rnd = math.Random(7);
+    const colors = [
+      Color(0xFFF6A12B), // sun
+      Color(0xFFEF6F4E), // coral
+      Color(0xFF27AE60), // green
+      Color(0xFF115E59), // teal
+      Color(0xFF4F46E5), // indigo
+    ];
+    return List.generate(24, (i) {
+      return _Confetti(
+        angle: rnd.nextDouble() * 2 * math.pi,
+        speed: 70 + rnd.nextDouble() * 130,
+        color: colors[i % colors.length],
+        size: 6 + rnd.nextDouble() * 7,
+        rotation: rnd.nextDouble() * 2 * math.pi,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isVisible) return const SizedBox.shrink();
+
+    return PopScope(
+      canPop: false,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
+              child: Container(color: Colors.black.withOpacity(0.78)),
+            ),
+          ),
+          Center(
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (context, _) {
+                // Sub-progress: keep the check/ring/text snappy in the first
+                // ~1s, then let the confetti drift over the full ~2.8s hold.
+                final t = _c.value;
+                final checkT = (t / 0.18).clamp(0.0, 1.0);
+                final ringT = ((t - 0.04) / 0.22).clamp(0.0, 1.0);
+                final textT = ((t - 0.18) / 0.18).clamp(0.0, 1.0);
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 200,
+                      height: 200,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CustomPaint(
+                            size: const Size(200, 200),
+                            painter: _ConfettiPainter(_pieces, t),
+                          ),
+                          // Radiating ring
+                          Opacity(
+                            opacity: (1 - ringT) * 0.6,
+                            child: Container(
+                              width: 70 + ringT * 120,
+                              height: 70 + ringT * 120,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFF27AE60),
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                          ),
+                          // Checkmark medallion
+                          Transform.scale(
+                            scale: Curves.elasticOut.transform(checkT),
+                            child: Container(
+                              width: 100,
+                              height: 100,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [Color(0xFF27AE60), Color(0xFF115E59)],
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF27AE60)
+                                        .withOpacity(0.5),
+                                    blurRadius: 24,
+                                    spreadRadius: 2,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.check_rounded,
+                                color: Colors.white,
+                                size: 58,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Opacity(
+                      opacity: textT,
+                      child: Transform.translate(
+                        offset: Offset(0, (1 - textT) * 12),
+                        child: Column(
+                          children: [
+                            const Text(
+                              'Trip ready! ✨',
+                              style: TextStyle(
+                                fontFamily: 'serif',
+                                color: Colors.white,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Your ${widget.destination} itinerary is set',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A single confetti rectangle: launched from centre along [angle] at [speed].
+class _Confetti {
+  final double angle;
+  final double speed;
+  final double size;
+  final double rotation;
+  final Color color;
+
+  const _Confetti({
+    required this.angle,
+    required this.speed,
+    required this.color,
+    required this.size,
+    required this.rotation,
+  });
+}
+
+class _ConfettiPainter extends CustomPainter {
+  final List<_Confetti> pieces;
+  final double t; // 0..1 overall progress
+
+  _ConfettiPainter(this.pieces, this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final eased = Curves.easeOut.transform(t.clamp(0.0, 1.0));
+    final opacity = (1.0 - t).clamp(0.0, 1.0);
+    if (opacity <= 0) return;
+
+    for (final p in pieces) {
+      final dist = p.speed * eased;
+      final gravity = 70 * eased * eased;
+      final pos = center +
+          Offset(math.cos(p.angle) * dist, math.sin(p.angle) * dist + gravity);
+      final paint = Paint()..color = p.color.withOpacity(opacity * 0.9);
+
+      canvas.save();
+      canvas.translate(pos.dx, pos.dy);
+      canvas.rotate(p.rotation + t * 6);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: p.size, height: p.size * 0.6),
+          const Radius.circular(2),
+        ),
+        paint,
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConfettiPainter old) => old.t != t;
+}

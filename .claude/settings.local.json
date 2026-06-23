@@ -28,7 +28,22 @@
       "Bash(git -C F:/MAP_PROJECT push -u origin owyeehao)",
       "Bash(git -C F:/MAP_PROJECT add lib pubspec.yaml pubspec.lock)",
       "Bash(git -C F:/MAP_PROJECT commit -m \"feat: admin panel, attraction details, route map, edit itinerary, global logout, auth error handling\")",
-      "Bash(git -C F:/MAP_PROJECT push)"
+      "Bash(git -C F:/MAP_PROJECT push)",
+      "Bash(gh pr *)",
+      "PowerShell(gh pr list --state open)",
+      "Bash(grep -E \"\\\\.env$|\\\\.env\\\\.\")",
+      "Bash(xargs wc -l)",
+      "Bash(flutter test *)",
+      "Bash(git rm *)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(firebase projects:list)",
+      "Bash(gcloud auth *)",
+      "Bash(mkdir -p /c/Users/zhuoh/AppData/Local/Temp/jomtravel-seed)",
+      "Read(//c/Users/zhuoh/AppData/Local/Temp/**)",
+      "Bash(npm init *)",
+      "Bash(npm install *)",
+      "Bash(node -e \"console.log\\(require\\('firebase/package.json'\\).version\\)\")",
+      "Bash(node seed.mjs)"
     ]
   }
 }
