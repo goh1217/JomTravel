@@ -8,6 +8,8 @@ import 'package:provider/provider.dart';
 
 import '../../data/malaysia_data.dart';
 import '../../providers/map_provider.dart';
+import '../../services/auth_service.dart';
+import '../../widgets/dietary_badge.dart';
 import '../../widgets/place_detail_sheet.dart';
 
 /// Full-screen Google Maps view for an itinerary.
@@ -62,7 +64,8 @@ class _RouteMapViewState extends State<_RouteMapView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final provider = context.read<MapProvider>();
       final days = widget.itinerary.days;
-      final acts = days[provider.selectedDayIndex.clamp(0, days.length - 1)].activities;
+      final acts =
+          days[provider.selectedDayIndex.clamp(0, days.length - 1)].activities;
       provider.loadPolyline(acts);
     });
   }
@@ -142,27 +145,25 @@ class _RouteMapViewState extends State<_RouteMapView> {
     );
 
     // Number text
-    final paraBuilder = ui.ParagraphBuilder(
-      ui.ParagraphStyle(
-        textAlign: TextAlign.center,
-        fontSize: number > 9 ? 16 : 20,
-        fontWeight: FontWeight.bold,
-      ),
-    )
-      ..pushStyle(ui.TextStyle(color: Colors.white))
-      ..addText('$number');
+    final paraBuilder =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: TextAlign.center,
+              fontSize: number > 9 ? 16 : 20,
+              fontWeight: FontWeight.bold,
+            ),
+          )
+          ..pushStyle(ui.TextStyle(color: Colors.white))
+          ..addText('$number');
     final para = paraBuilder.build()
       ..layout(const ui.ParagraphConstraints(width: size));
-    canvas.drawParagraph(
-      para,
-      Offset(0, (size - para.height) / 2 - 1),
-    );
+    canvas.drawParagraph(para, Offset(0, (size - para.height) / 2 - 1));
 
-    final image = await recorder
-        .endRecording()
-        .toImage(size.toInt(), size.toInt());
-    final bytes =
-        await image.toByteData(format: ui.ImageByteFormat.png);
+    final image = await recorder.endRecording().toImage(
+      size.toInt(),
+      size.toInt(),
+    );
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     return BitmapDescriptor.fromBytes(bytes!.buffer.asUint8List());
   }
 
@@ -176,9 +177,7 @@ class _RouteMapViewState extends State<_RouteMapView> {
     if (coords.isEmpty || _mapCtrl == null) return;
 
     if (coords.length == 1) {
-      _mapCtrl!.animateCamera(
-        CameraUpdate.newLatLngZoom(coords.first, 15),
-      );
+      _mapCtrl!.animateCamera(CameraUpdate.newLatLngZoom(coords.first, 15));
       return;
     }
 
@@ -212,6 +211,12 @@ class _RouteMapViewState extends State<_RouteMapView> {
     final days = widget.itinerary.days;
     final currentDay = days[dayIndex.clamp(0, days.length - 1)];
     final activities = currentDay.activities;
+
+    // Read dietary preference for filter badge and nearby search
+    final dietaryPref =
+        context.watch<AuthService>().currentUser?.dietaryPreference;
+    final hasDietaryFilter =
+        dietaryPref != null && dietaryPref != 'None';
 
     // Build marker set for current day
     final markers = <Marker>{};
@@ -251,12 +256,38 @@ class _RouteMapViewState extends State<_RouteMapView> {
           alpha: 0.8,
           zIndex: -1.0, // render behind main markers
           onTap: () {
+            _markerTapped = true;
+            context.read<MapProvider>().selectPlace(a);
+            _showPlaceSheet(context, provider, a);
+          },
+        ),
+      );
+    }
+
+    // Build markers for prayer stops (masjid / surau)
+    if (provider.showPrayerStops) {
+      final prayerStops = provider.prayerStops;
+      for (int i = 0; i < prayerStops.length; i++) {
+        final a = prayerStops[i];
+        if (a.lat == null || a.lng == null) continue;
+        final key = 'prayer-$i';
+        markers.add(
+          Marker(
+            markerId: MarkerId(key),
+            position: LatLng(a.lat!, a.lng!),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueGreen,
+            ),
+            alpha: 0.9,
+            zIndex: -0.5,
+            onTap: () {
               _markerTapped = true;
               context.read<MapProvider>().selectPlace(a);
               _showPlaceSheet(context, provider, a);
             },
-        ),
-      );
+          ),
+        );
+      }
     }
 
     final firstWithCoords = activities.firstWhere(
@@ -269,12 +300,14 @@ class _RouteMapViewState extends State<_RouteMapView> {
 
     final Set<Polyline> polylines = {};
     if (provider.dayPolyline != null) {
-      polylines.add(Polyline(
-        polylineId: const PolylineId('route'),
-        color: kBlue600,
-        width: 4,
-        points: _decodePolyline(provider.dayPolyline!),
-      ));
+      polylines.add(
+        Polyline(
+          polylineId: const PolylineId('route'),
+          color: kBlue600,
+          width: 4,
+          points: _decodePolyline(provider.dayPolyline!),
+        ),
+      );
     }
 
     return Scaffold(
@@ -309,11 +342,21 @@ class _RouteMapViewState extends State<_RouteMapView> {
               if (prov.hasSelection) {
                 prov.clearSelection();
               } else {
-                prov.searchNearby(latLng.latitude, latLng.longitude);
+                // Pass dietary preference so food results are filtered
+                prov.searchNearby(
+                  latLng.latitude,
+                  latLng.longitude,
+                  dietaryPreference: dietaryPref,
+                );
+                final filterNote = hasDietaryFilter
+                    ? ' ($dietaryPref filter applied)'
+                    : '';
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Searching nearby places… tap a cyan marker to view details'),
-                    duration: Duration(seconds: 2),
+                  SnackBar(
+                    content: Text(
+                      'Searching nearby places$filterNote… tap a cyan marker to view details',
+                    ),
+                    duration: const Duration(seconds: 2),
                   ),
                 );
               }
@@ -373,15 +416,18 @@ class _RouteMapViewState extends State<_RouteMapView> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 8),
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: const [
                       BoxShadow(
-                          color: Color(0x22000000),
-                          blurRadius: 8,
-                          offset: Offset(0, 2)),
+                        color: Color(0x22000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
                     ],
                   ),
                   child: Text(
@@ -412,9 +458,10 @@ class _RouteMapViewState extends State<_RouteMapView> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                            color: Color(0x22000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2)),
+                          color: Color(0x22000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
                       ],
                     ),
                     child: const SizedBox(
@@ -429,6 +476,80 @@ class _RouteMapViewState extends State<_RouteMapView> {
                 ),
               ),
             ),
+
+          // ── Active dietary filter badge ──
+          if (hasDietaryFilter)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 60, left: 12),
+                  child: DietaryBadge(
+                    dietary: dietaryPref ?? '',
+                    compact: true,
+                  ),
+                ),
+              ),
+            ),
+          // ── Prayer stops toggle FAB ──
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 56, right: 12),
+                child: Tooltip(
+                  message: provider.showPrayerStops
+                      ? 'Hide masjid / surau'
+                      : 'Show nearby masjid / surau',
+                  child: GestureDetector(
+                    onTap: () => context
+                        .read<MapProvider>()
+                        .togglePrayerStops(activities),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: provider.showPrayerStops
+                            ? kGreen600
+                            : Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: provider.isLoadingPrayerStops
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: kGreen600,
+                                ),
+                              )
+                            : Text(
+                                '\u262a',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  color: provider.showPrayerStops
+                                      ? Colors.white
+                                      : kGreen600,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+
         ],
       ),
     );
@@ -486,8 +607,7 @@ class _DaySelector extends StatelessWidget {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               margin: const EdgeInsets.only(right: 8),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 color: active ? kBlue600 : Colors.white,
                 borderRadius: BorderRadius.circular(20),

@@ -1,36 +1,40 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:crypto/crypto.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/app_user.dart';
 import '../models/attraction_candidate.dart';
 
 class GeminiTripService {
-  static String get _apiKey => dotenv.env['GEMINI_KEY'] ?? '';
+  static String get _apiKey => dotenv.env['GEMINI_API_KEY'] ?? '';
 
   static GenerativeModel _buildModel(String modelName) => GenerativeModel(
-        model: modelName,
-        apiKey: _apiKey,
-        generationConfig: GenerationConfig(
-          temperature: 0.7,
-          responseMimeType: 'application/json',
-        ),
-      );
+    model: modelName,
+    apiKey: _apiKey,
+    generationConfig: GenerationConfig(
+      temperature: 0.7,
+      responseMimeType: 'application/json',
+    ),
+  );
 
-  static Future<GenerateContentResponse> _generateWithFallback(String prompt) async {
+  static Future<GenerateContentResponse> _generateWithFallback(
+    String prompt,
+  ) async {
     final List<String> models = [
       'gemini-2.5-flash',
-      'gemini-1.5-flash',
       'gemini-2.0-flash',
-      'gemini-3.5-flash',
-      'gemini-flash-latest',
       'gemini-2.0-flash-lite',
+      'gemini-1.5-flash',
     ];
     dynamic lastError;
 
     for (final modelName in models) {
       try {
-        debugPrint('[GeminiTripService] Attempting generation with $modelName...');
+        debugPrint(
+          '[GeminiTripService] Attempting generation with $modelName...',
+        );
         final model = _buildModel(modelName);
         final response = await model.generateContent([Content.text(prompt)]);
         return response;
@@ -39,20 +43,29 @@ class GeminiTripService {
         final errStr = e.toString();
         debugPrint('[GeminiTripService] Error with $modelName: $errStr');
         // If API key is missing or invalid, don't keep trying other models
-        if (errStr.contains('API key') || errStr.contains('API_KEY_INVALID') || errStr.contains('INVALID_ARGUMENT')) {
+        if (errStr.contains('API key') ||
+            errStr.contains('API_KEY_INVALID') ||
+            errStr.contains('INVALID_ARGUMENT')) {
           break;
         }
       }
     }
 
     final errStr = lastError.toString();
-    if (errStr.contains('Quota exceeded') || errStr.contains('limit') || errStr.contains('RESOURCE_EXHAUSTED') || errStr.contains('quota')) {
+    if (errStr.contains('Quota exceeded') ||
+        errStr.contains('limit') ||
+        errStr.contains('RESOURCE_EXHAUSTED') ||
+        errStr.contains('quota')) {
       final match = RegExp(r'[Pp]lease retry in ([\d\.]+)s').firstMatch(errStr);
       if (match != null) {
         final seconds = double.tryParse(match.group(1) ?? '')?.ceil() ?? 25;
-        throw Exception('AI service is busy (Quota Exceeded). Please wait $seconds seconds and try again.');
+        throw Exception(
+          'AI service is busy (Quota Exceeded). Please wait $seconds seconds and try again.',
+        );
       }
-      throw Exception('Gemini API quota exceeded. Please check your plan/billing or try again in a minute.');
+      throw Exception(
+        'Gemini API quota exceeded. Please check your plan/billing or try again in a minute.',
+      );
     }
     throw Exception(lastError);
   }
@@ -73,10 +86,41 @@ class GeminiTripService {
     required AppUser? userProfile,
   }) async {
     if (_apiKey.isEmpty) {
-      throw Exception('Gemini API key is missing. Please set GEMINI_KEY in .env');
+      throw Exception(
+        'Gemini API key is missing. Ensure GEMINI_API_KEY is set in .env',
+      );
     }
 
-    final prompt = '''
+    final cacheKey = _buildSuggestionsCacheKey(
+      destination: destination,
+      travelers: travelers,
+      budget: budget,
+      interests: interests,
+      dietary: dietary,
+      accommodation: accommodation,
+      nationality: userProfile?.nationality ?? 'Unknown',
+    );
+
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('cached_attractions')
+          .doc(cacheKey);
+      final docSnap = await docRef.get();
+      if (docSnap.exists) {
+        debugPrint(
+          '[GeminiTripService] Cache hit for suggestAttractions: $cacheKey',
+        );
+        final cachedData = docSnap.data();
+        if (cachedData != null && cachedData['suggestResult'] != null) {
+          return Map<String, dynamic>.from(cachedData['suggestResult']);
+        }
+      }
+    } catch (e) {
+      debugPrint('[GeminiTripService] Cache read error: $e');
+    }
+
+    final prompt =
+        '''
 You are a professional travel planner for Malaysia.
 Generate a curated list of recommended attractions for the trip below.
 Respond ONLY with raw JSON. No markdown, no extra text.
@@ -108,7 +152,8 @@ Expected JSON schema:
       "estimatedCost": number (MYR per pax, 0 if free),
       "duration": "string (e.g. '1h', '2h', 'Half Day')",
       "description": "string (1–2 sentences)",
-      "category": "string (sightseeing | food | culture | nature | shopping | relaxation)"
+      "category": "string (sightseeing | food | culture | nature | shopping | relaxation)",
+      "activityType": "string (outdoor | indoor | mixed) — outdoor for parks/beaches/hikes, indoor for malls/museums/restaurants, mixed when both"
     }
   ],
   "estimatedTransportCostPerTrip": number (MYR, average cost per ride/trip),
@@ -120,10 +165,30 @@ Expected JSON schema:
       final response = await _generateWithFallback(prompt);
       var text = (response.text ?? '').trim();
       text = _stripMarkdown(text);
-      return jsonDecode(text) as Map<String, dynamic>;
+      final result = jsonDecode(text) as Map<String, dynamic>;
+
+      try {
+        await FirebaseFirestore.instance
+            .collection('cached_attractions')
+            .doc(cacheKey)
+            .set({
+          'key': cacheKey,
+          'suggestResult': result,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        debugPrint(
+          '[GeminiTripService] Cached suggestions saved for key: $cacheKey',
+        );
+      } catch (e) {
+        debugPrint('[GeminiTripService] Cache write error: $e');
+      }
+
+      return result;
     } catch (e) {
       debugPrint('[GeminiTripService] suggestAttractions error: $e');
-      throw Exception('Failed to suggest attractions: ${e.toString().replaceAll('Exception: ', '')}');
+      throw Exception(
+        'Failed to suggest attractions: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 
@@ -143,24 +208,73 @@ Expected JSON schema:
     // New fields
     required String endpoint,
     required String accommodation,
-    required String arrivalTime,  // "HH:mm" or ""
+    required String arrivalTime, // "HH:mm" or ""
     required String departureTime, // "HH:mm" or ""
     required double? totalBudget,
     required List<AttractionCandidate> approvedAttractions,
   }) async {
     if (_apiKey.isEmpty) {
-      throw Exception('Gemini API key is missing. Please set GEMINI_KEY in .env');
+      throw Exception(
+        'Gemini API key is missing. Ensure GEMINI_API_KEY is set in .env',
+      );
     }
 
-    final attractionList = approvedAttractions
-        .map((a) =>
-            '- ${a.name} (${a.location}) | Duration: ${a.duration} | Entry fee: MYR ${a.estimatedCost.toStringAsFixed(0)}/pax | Category: ${a.category}')
-        .join('\n');
+    final startDT = DateTime.parse(startDate);
+    final endDT = DateTime.parse(endDate);
+    final durationDays = endDT.difference(startDT).inDays + 1;
 
-    final endPointFinal =
-        endpoint.isEmpty ? destination : endpoint;
+    final cacheKey = _buildTripCacheKey(
+      origin: origin,
+      destination: destination,
+      travelers: travelers,
+      budget: budget,
+      pace: pace,
+      dietary: dietary,
+      interests: interests,
+      nationality: userProfile?.nationality ?? 'Unknown',
+      endpoint: endpoint,
+      accommodation: accommodation,
+      arrivalTime: arrivalTime,
+      departureTime: departureTime,
+      totalBudget: totalBudget,
+      durationDays: durationDays,
+      approvedAttractions: approvedAttractions,
+    );
+
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('cached_trip_plans')
+          .doc(cacheKey);
+      final docSnap = await docRef.get();
+      if (docSnap.exists) {
+        debugPrint('[GeminiTripService] Cache hit for generateTrip: $cacheKey');
+        final cachedData = docSnap.data();
+        if (cachedData != null && cachedData['generatedPlan'] != null) {
+          final plan = Map<String, dynamic>.from(cachedData['generatedPlan']);
+          _adjustItineraryDates(plan, startDate);
+          return plan;
+        }
+      }
+    } catch (e) {
+      debugPrint('[GeminiTripService] Cache read error for generateTrip: $e');
+    }
+
+    final attractionList = approvedAttractions.map((a) {
+      var line =
+          '- ${a.name} (${a.location}) | Duration: ${a.duration} | Cost: MYR ${a.estimatedCost.toStringAsFixed(0)}/pax | Category: ${a.category}';
+      if (a.isDining) {
+        final type =
+            (a.businessType ?? '').isNotEmpty ? a.businessType : 'Dining';
+        line += ' | DINING ($type)';
+        final hours = (a.operatingHours ?? '').replaceAll('\n', '; ').trim();
+        if (hours.isNotEmpty) line += ' | Hours: $hours';
+      }
+      return line;
+    }).join('\n');
+
+    final endPointFinal = endpoint.isEmpty ? destination : endpoint;
     final budgetLine = totalBudget != null
-        ? 'Total trip budget: MYR ${totalBudget.toStringAsFixed(0)} for ALL expenses (transport + meals + entry fees). Track running spend per day.'
+        ? 'Total trip budget: MYR ${totalBudget.toStringAsFixed(0)} for ALL expenses (transport + meals + entry fees).'
         : 'Budget level: $budget (use as a general guide for cost estimates)';
 
     final arrivalLine = arrivalTime.isEmpty
@@ -175,7 +289,8 @@ Expected JSON schema:
         ? 'Accommodation: not specified — no need to include return-to-hotel steps.'
         : 'Accommodation: $accommodation — each non-last day ends with the traveler returning here. Each day (except Day 1) begins with transit from this address to the first attraction.';
 
-    final prompt = '''
+    final prompt =
+        '''
 You are a professional travel planner. Organize the approved attractions below into an optimized daily itinerary.
 Respond ONLY with raw JSON matching the schema. No markdown, no extra text.
 
@@ -206,12 +321,15 @@ $attractionList
 2. Distribute the approved attractions across the available days respecting the travel pace.
 3. Sequence each day geographically — cluster nearby attractions to minimize transit.
 4. Sequence and time activities logically based on their typical opening hours (e.g., schedule outdoor parks and museums in morning/afternoon, night markets and evening shows in evening, avoid scheduling places when they are likely closed).
-5. You MAY add meal stops (breakfast, lunch, dinner) between attractions — suggest specific local eateries.
+5. Some approved attractions are marked "DINING" (restaurants, cafés, dessert/snack spots). Schedule each DINING spot as an EATING stop, not a sightseeing stop:
+   - A full restaurant → use it as a meal (breakfast, lunch, or dinner); set its time and category to that meal. Do NOT also invent a separate generic meal for that same slot.
+   - A café / dessert / snack spot → use it as a coffee/dessert/snack break (e.g. mid-afternoon or after dinner), NOT a main meal.
+   - ONLY schedule a DINING spot during the hours it is open (its "Hours" field). Let its opening hours decide which meal it suits (e.g. an evening-only place → dinner). If it is closed on a chosen day, move it to a day/meal that fits its hours.
+   You MAY still add extra meal stops at other local eateries to cover any meals not already filled by a DINING spot.
 6. Respect arrivalTime on Day 1 and departureTime on the last day.
 7. If accommodation is specified, the last listed activity of each non-final day = "Return to [accommodation]".
 8. Day 1 first activity MUST be transit from the Starting Point ($origin) directly to the first visiting place/attraction. Do NOT transit to the accommodation first on Day 1 morning (travelers do not check in first).
 9. Final day last activity = transit to End Point.
-10. If totalBudget is set, include a budgetSummary with per-category breakdown.
 
 Expected JSON schema:
 {
@@ -230,37 +348,19 @@ Expected JSON schema:
       "day": number,
       "date": "YYYY-MM-DD",
       "theme": "string",
-      "runningBudgetUsed": "string (cumulative MYR spent so far including this day)",
       "activities": [
         {
           "time": "morning | afternoon | evening",
           "name": "string",
           "location": "string",
           "description": "string",
-          "estimatedCost": "string (e.g. MYR 15–30 per pax)",
-          "transportSuggestion": "string",
-          "category": "string"
+          "duration": "string (e.g. '1h', '2h', 'Half Day')",
+          "category": "string (sightseeing | food | culture | nature | shopping | relaxation)",
+          "activityType": "string (outdoor | indoor | mixed)"
         }
       ]
     }
   ],
-  "suggestedTransport": [
-    {
-      "type": "string",
-      "route": "string",
-      "reason": "string",
-      "estimatedCost": "string"
-    }
-  ],
-  "budgetSummary": {
-    "totalBudget": number or null,
-    "estimatedSpend": "string",
-    "breakdown": {
-      "transport": "string",
-      "meals": "string",
-      "activities": "string"
-    }
-  },
   "requiredDocuments": [
     {
       "name": "string",
@@ -273,11 +373,7 @@ Expected JSON schema:
       "category": "string",
       "items": ["string"]
     }
-  ],
-  "budgetTips": ["string"],
-  "safetyTips": ["string"],
-  "dietaryNotes": ["string"],
-  "assumptions": ["string"]
+  ]
 }
 ''';
 
@@ -285,10 +381,30 @@ Expected JSON schema:
       final response = await _generateWithFallback(prompt);
       var text = (response.text ?? '').trim();
       text = _stripMarkdown(text);
-      return jsonDecode(text) as Map<String, dynamic>;
+      final result = jsonDecode(text) as Map<String, dynamic>;
+
+      try {
+        await FirebaseFirestore.instance
+            .collection('cached_trip_plans')
+            .doc(cacheKey)
+            .set({
+          'key': cacheKey,
+          'generatedPlan': result,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        debugPrint(
+          '[GeminiTripService] Cached trip plan saved for key: $cacheKey',
+        );
+      } catch (e) {
+        debugPrint('[GeminiTripService] Cache write error for generateTrip: $e');
+      }
+
+      return result;
     } catch (e) {
       debugPrint('[GeminiTripService] generateTrip error: $e');
-      throw Exception('Failed to generate trip plan: ${e.toString().replaceAll('Exception: ', '')}');
+      throw Exception(
+        'Failed to generate trip plan: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 
@@ -300,7 +416,102 @@ Expected JSON schema:
     } else if (text.startsWith('```')) {
       text = text.substring(3);
     }
-    if (text.endsWith('```')) { text = text.substring(0, text.length - 3); }
+    if (text.endsWith('```')) {
+      text = text.substring(0, text.length - 3);
+    }
     return text.trim();
+  }
+
+  // ── Cache Helpers ───────────────────────────────────────────────────────────
+
+  static String _buildSuggestionsCacheKey({
+    required String destination,
+    required int travelers,
+    required String budget,
+    required List<String> interests,
+    required List<String> dietary,
+    required String accommodation,
+    required String nationality,
+  }) {
+    final sortedInterests = List<String>.from(interests)..sort();
+    final sortedDietary = List<String>.from(dietary)..sort();
+    final Map<String, dynamic> data = {
+      'destination': destination.trim().toLowerCase(),
+      'travelers': travelers,
+      'budget': budget.trim().toLowerCase(),
+      'interests': sortedInterests.map((s) => s.trim().toLowerCase()).toList(),
+      'dietary': sortedDietary.map((s) => s.trim().toLowerCase()).toList(),
+      'accommodation': accommodation.trim().toLowerCase(),
+      'nationality': nationality.trim().toLowerCase(),
+    };
+    final jsonStr = jsonEncode(data);
+    final bytes = utf8.encode(jsonStr);
+    return sha256.convert(bytes).toString();
+  }
+
+  static String _buildTripCacheKey({
+    required String origin,
+    required String destination,
+    required int travelers,
+    required String budget,
+    required String pace,
+    required List<String> dietary,
+    required List<String> interests,
+    required String nationality,
+    required String endpoint,
+    required String accommodation,
+    required String arrivalTime,
+    required String departureTime,
+    required double? totalBudget,
+    required int durationDays,
+    required List<AttractionCandidate> approvedAttractions,
+  }) {
+    final sortedInterests = List<String>.from(interests)..sort();
+    final sortedDietary = List<String>.from(dietary)..sort();
+    final sortedAttractions = approvedAttractions
+        .map((a) => a.name.trim().toLowerCase())
+        .toList()
+      ..sort();
+
+    final Map<String, dynamic> data = {
+      'origin': origin.trim().toLowerCase(),
+      'destination': destination.trim().toLowerCase(),
+      'travelers': travelers,
+      'budget': budget.trim().toLowerCase(),
+      'pace': pace.trim().toLowerCase(),
+      'interests': sortedInterests.map((s) => s.trim().toLowerCase()).toList(),
+      'dietary': sortedDietary.map((s) => s.trim().toLowerCase()).toList(),
+      'nationality': nationality.trim().toLowerCase(),
+      'endpoint': endpoint.trim().toLowerCase(),
+      'accommodation': accommodation.trim().toLowerCase(),
+      'arrivalTime': arrivalTime.trim().toLowerCase(),
+      'departureTime': departureTime.trim().toLowerCase(),
+      'totalBudget': totalBudget,
+      'durationDays': durationDays,
+      'approvedAttractions': sortedAttractions,
+    };
+    final jsonStr = jsonEncode(data);
+    final bytes = utf8.encode(jsonStr);
+    return sha256.convert(bytes).toString();
+  }
+
+  static void _adjustItineraryDates(Map<String, dynamic> plan, String startDate) {
+    try {
+      final dailyItinerary = plan['dailyItinerary'];
+      if (dailyItinerary is List) {
+        final startDT = DateTime.parse(startDate);
+        for (int i = 0; i < dailyItinerary.length; i++) {
+          final day = dailyItinerary[i];
+          if (day is Map) {
+            final targetDate = startDT.add(Duration(days: i));
+            final formattedDate =
+                '${targetDate.year}-${targetDate.month.toString().padLeft(2, '0')}-${targetDate.day.toString().padLeft(2, '0')}';
+            day['date'] = formattedDate;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[GeminiTripService] Error adjusting itinerary dates: $e');
+    }
   }
 }

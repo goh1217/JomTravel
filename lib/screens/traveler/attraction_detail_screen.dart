@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../data/malaysia_data.dart';
 import '../../models/place_details.dart';
 import '../../services/places_service.dart';
+
 /// Read-only attraction detail screen — shows the activity's photos,
 /// opening hours, dietary compatibility, description and location.
 class AttractionDetailScreen extends StatefulWidget {
@@ -23,6 +25,9 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
   PlaceDetails? _placeDetails;
   bool _isLoading = true;
 
+  /// Owner's description fetched live from the listing (always current).
+  String? _ownerDesc;
+
   Activity get _a => widget.activity;
 
   @override
@@ -32,12 +37,34 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
   }
 
   Future<void> _fetchPlaceDetails() async {
+    // Business-listing activity: owner data (address + Firestore photos) is
+    // authoritative — never override it with a Google Places lookup. Pull the
+    // owner's current description live so it shows even on older plans.
+    if (_a.businessId != null && _a.businessId!.isNotEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('businesses')
+            .doc(_a.businessId!)
+            .get();
+        final desc = doc.data()?['description'] as String?;
+        if (desc != null && desc.trim().isNotEmpty) _ownerDesc = desc;
+      } catch (_) {}
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+
     final service = PlacesService();
     PlaceDetails? details;
     if (_a.placeId != null && _a.placeId!.isNotEmpty) {
       details = await service.fetchPlaceDetails(_a.placeId!);
     } else {
-      details = await service.getPlaceInfo(_a.title, _a.city ?? '');
+      // No exact Place ID (e.g. a custom-entered place). Search using the saved
+      // address as the locality so we resolve the *correct* branch rather than
+      // an arbitrary first match for the bare name.
+      final locality = (_a.city != null && _a.city!.isNotEmpty)
+          ? _a.city!
+          : _a.location;
+      details = await service.getPlaceInfo(_a.title, locality);
     }
     if (mounted) {
       setState(() {
@@ -50,16 +77,29 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
   @override
   Widget build(BuildContext context) {
     // If Places API gave us photos, we use those, otherwise fallback to local gallery
-    final List<String> gallery = _placeDetails != null && _placeDetails!.photoNames.isNotEmpty
-        ? _placeDetails!.photoNames.map((name) => PlacesService().photoUrl(name)).toList()
+    final List<String> gallery =
+        _placeDetails != null && _placeDetails!.photoNames.isNotEmpty
+        ? _placeDetails!.photoNames
+              .map((name) => PlacesService().photoUrl(name))
+              .toList()
         : _a.gallery;
 
-    final String displayTitle = _placeDetails?.displayName ?? _a.title;
-    final String displayAddress = _placeDetails?.formattedAddress.isNotEmpty == true 
-        ? _placeDetails!.formattedAddress 
-        : _a.location;
-    final String displayAbout = _placeDetails?.editorialSummary ?? _a.description;
-    
+    // When we have an exact Place ID we trust Google's name/address. Otherwise
+    // (custom-entered place) we honor exactly what the user saved, so the detail
+    // always matches the address they typed.
+    final bool hasExactPlace = _a.placeId != null && _a.placeId!.isNotEmpty;
+    final String displayTitle =
+        hasExactPlace ? (_placeDetails?.displayName ?? _a.title) : _a.title;
+    final String displayAddress = hasExactPlace
+        ? (_placeDetails?.formattedAddress.isNotEmpty == true
+            ? _placeDetails!.formattedAddress
+            : _a.location)
+        : (_a.location.isNotEmpty
+            ? _a.location
+            : (_placeDetails?.formattedAddress ?? ''));
+    final String displayAbout =
+        _placeDetails?.editorialSummary ?? _a.description;
+
     // Fallback logic for opening hours
     String displayHours = _a.openingHours;
     if (_placeDetails?.todayHours != null) {
@@ -114,8 +154,7 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                     top: 8,
                     left: 8,
                     child: IconButton(
-                      icon: const Icon(Icons.arrow_back,
-                          color: Colors.white),
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ),
@@ -170,7 +209,10 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                               ),
                               if (_placeDetails?.rating != null)
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: kAmber50,
                                     borderRadius: BorderRadius.circular(12),
@@ -179,7 +221,11 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.star, size: 14, color: kAmber500),
+                                      const Icon(
+                                        Icons.star,
+                                        size: 14,
+                                        color: kAmber500,
+                                      ),
                                       const SizedBox(width: 4),
                                       Text(
                                         '${_placeDetails!.rating}',
@@ -197,30 +243,40 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                           const SizedBox(height: 6),
                           Row(
                             children: [
-                              const Icon(Icons.location_on,
-                                  size: 14, color: kSlate500),
+                              const Icon(
+                                Icons.location_on,
+                                size: 14,
+                                color: kSlate500,
+                              ),
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
                                   displayAddress,
                                   style: const TextStyle(
-                                      fontSize: 13, color: kSlate600),
+                                    fontSize: 13,
+                                    color: kSlate600,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                          
+
                           if (_placeDetails?.nationalPhoneNumber != null) ...[
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                const Icon(Icons.phone,
-                                    size: 14, color: kSlate500),
+                                const Icon(
+                                  Icons.phone,
+                                  size: 14,
+                                  color: kSlate500,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   _placeDetails!.nationalPhoneNumber!,
                                   style: const TextStyle(
-                                      fontSize: 13, color: kSlate600),
+                                    fontSize: 13,
+                                    color: kSlate600,
+                                  ),
                                 ),
                               ],
                             ),
@@ -230,14 +286,20 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                const Icon(Icons.language,
-                                    size: 14, color: kSlate500),
+                                const Icon(
+                                  Icons.language,
+                                  size: 14,
+                                  color: kSlate500,
+                                ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
                                     _placeDetails!.websiteUri!,
                                     style: const TextStyle(
-                                        fontSize: 13, color: kBlue600, decoration: TextDecoration.underline),
+                                      fontSize: 13,
+                                      color: kBlue600,
+                                      decoration: TextDecoration.underline,
+                                    ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -251,9 +313,11 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                           Wrap(
                             spacing: 8,
                             children: [
-                              _chip(_a.type.toUpperCase(),
-                                  activityTypeBg(_a.type),
-                                  activityTypeText(_a.type)),
+                              _chip(
+                                _a.type.toUpperCase(),
+                                activityTypeBg(_a.type),
+                                activityTypeText(_a.type),
+                              ),
                               _chip('⏱ ${_a.duration}', kSlate100, kSlate700),
                               _chip('🕒 ${_a.time}', kBlue50, kBlue700),
                             ],
@@ -264,64 +328,112 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                           Text(
                             displayAbout,
                             style: const TextStyle(
-                                fontSize: 13, color: kSlate700, height: 1.5),
+                              fontSize: 13,
+                              color: kSlate700,
+                              height: 1.5,
+                            ),
                           ),
                           const SizedBox(height: 20),
+
+                          if (((_ownerDesc?.trim().isNotEmpty ?? false)
+                              ? _ownerDesc
+                              : _a.ownerNote)?.trim().isNotEmpty ??
+                              false) ...[
+                            _sectionTitle('From the owner'),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: kBlue50,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.verified,
+                                      size: 16, color: kBlue700),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      (_ownerDesc?.trim().isNotEmpty ?? false)
+                                          ? _ownerDesc!
+                                          : _a.ownerNote!,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: kSlate700,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
 
                           _sectionTitle('Opening Hours'),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.access_time,
-                                  size: 16, color: kBlue600),
+                              const Icon(
+                                Icons.access_time,
+                                size: 16,
+                                color: kBlue600,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: _placeDetails?.weekdayDescriptions.isNotEmpty == true
-                                  ? Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: _placeDetails!.weekdayDescriptions.map((desc) {
-                                        final isToday = desc == displayHours;
-                                        return Padding(
-                                          padding: const EdgeInsets.only(bottom: 4.0),
-                                          child: Text(
-                                            desc,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color: isToday ? kSlate800 : kSlate600,
-                                              fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    )
-                                  : Text(
-                                      displayHours,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: kSlate700,
-                                        fontWeight: FontWeight.w500,
+                                child:
+                                    _placeDetails
+                                            ?.weekdayDescriptions
+                                            .isNotEmpty ==
+                                        true
+                                    ? Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: _placeDetails!
+                                            .weekdayDescriptions
+                                            .map((desc) {
+                                              final isToday =
+                                                  desc == displayHours;
+                                              return Padding(
+                                                padding: const EdgeInsets.only(
+                                                  bottom: 4.0,
+                                                ),
+                                                child: Text(
+                                                  desc,
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    color: isToday
+                                                        ? kSlate800
+                                                        : kSlate600,
+                                                    fontWeight: isToday
+                                                        ? FontWeight.bold
+                                                        : FontWeight.normal,
+                                                  ),
+                                                ),
+                                              );
+                                            })
+                                            .toList(),
+                                      )
+                                    : Text(
+                                        displayHours,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: kSlate700,
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
-                                    ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 20),
 
-                          if (_a.dietary.isNotEmpty) ...[
-                            _sectionTitle('Dietary Compatibility'),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: _a.dietary
-                                  .map((d) => _chip('🍽 $d', kGreen50, kGreen700))
-                                  .toList(),
-                            ),
-                            const SizedBox(height: 24),
-                          ],
-                          
-                          if (_placeDetails?.reviews != null && _placeDetails!.reviews.isNotEmpty) ...[
+
+                          if (_placeDetails?.reviews != null &&
+                              _placeDetails!.reviews.isNotEmpty) ...[
                             Theme(
-                              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                              data: Theme.of(
+                                context,
+                              ).copyWith(dividerColor: Colors.transparent),
                               child: ExpansionTile(
                                 tilePadding: EdgeInsets.zero,
                                 childrenPadding: EdgeInsets.zero,
@@ -345,7 +457,10 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                                     ),
                                   ],
                                 ),
-                                children: _placeDetails!.reviews.take(5).map((r) => _buildReviewCard(r)).toList(),
+                                children: _placeDetails!.reviews
+                                    .take(5)
+                                    .map((r) => _buildReviewCard(r))
+                                    .toList(),
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -360,8 +475,9 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: Colors.red,
                                   side: const BorderSide(color: Colors.red),
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
                                 ),
                                 onPressed: () {
                                   widget.onRemove!();
@@ -396,11 +512,11 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
               CircleAvatar(
                 radius: 16,
                 backgroundColor: kSlate200,
-                backgroundImage: review.authorPhotoUri.isNotEmpty 
-                    ? NetworkImage(review.authorPhotoUri) 
+                backgroundImage: review.authorPhotoUri.isNotEmpty
+                    ? NetworkImage(review.authorPhotoUri)
                     : null,
-                child: review.authorPhotoUri.isEmpty 
-                    ? const Icon(Icons.person, size: 16, color: kSlate400) 
+                child: review.authorPhotoUri.isEmpty
+                    ? const Icon(Icons.person, size: 16, color: kSlate400)
                     : null,
               ),
               const SizedBox(width: 8),
@@ -418,10 +534,7 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
                     ),
                     Text(
                       review.relativePublishTimeDescription,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: kSlate500,
-                      ),
+                      style: const TextStyle(fontSize: 11, color: kSlate500),
                     ),
                   ],
                 ),
@@ -461,15 +574,16 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
   }
 
   Widget _sectionTitle(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          t,
-          style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: kSlate800),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      t,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: kSlate800,
+      ),
+    ),
+  );
 
   Widget _chip(String label, Color bg, Color fg) {
     return Container(
@@ -480,10 +594,8 @@ class _AttractionDetailScreenState extends State<AttractionDetailScreen> {
       ),
       child: Text(
         label,
-        style: TextStyle(
-            fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
       ),
     );
   }
 }
-

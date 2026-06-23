@@ -4,12 +4,50 @@ import 'package:provider/provider.dart';
 import '../../data/malaysia_data.dart';
 import '../../services/auth_service.dart';
 import '../auth/login_screen.dart';
+import 'admin_ui.dart';
 
 class AdminSettingsScreen extends StatelessWidget {
   const AdminSettingsScreen({super.key});
 
+  Future<void> _resetPassword(BuildContext context) async {
+    final auth = context.read<AuthService>();
+    final email = auth.currentUser?.email;
+    if (email == null || email.isEmpty) return;
+    try {
+      await auth.resetPassword(email);
+      if (context.mounted) {
+        adminToast(context, 'Reset email sent to $email', good: true);
+      }
+    } catch (e) {
+      if (context.mounted) adminToast(context, 'Error: $e', good: false);
+    }
+  }
+
   Future<void> _logout(BuildContext context) async {
-    final auth = Provider.of<AuthService>(context, listen: false);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Log out?'),
+        content: const Text(
+          'You can log back in any time.',
+          style: TextStyle(color: kSlate600),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kRed600),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Log out'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final auth = context.read<AuthService>();
     await auth.logout();
     if (context.mounted) {
       Navigator.pushAndRemoveUntil(
@@ -20,126 +58,223 @@ class AdminSettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _resetPassword(BuildContext context) async {
-    final auth = Provider.of<AuthService>(context, listen: false);
-    final email = auth.currentUser?.email;
-    if (email == null || email.isEmpty) return;
-    try {
-      await auth.resetPassword(email);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Reset email sent to $email')),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
-      }
-    }
-  }
-
   void _about(BuildContext context) {
     showAboutDialog(
       context: context,
       applicationName: 'JomTravel Admin',
       applicationVersion: '1.0.0',
-      applicationLegalese: 'Malaysia travel planner — admin panel.',
+      applicationIcon: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [kAdminPrimary, kAdminPrimaryDark],
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(Icons.travel_explore, color: Colors.white),
+      ),
+      applicationLegalese: 'Malaysia travel planner — admin control panel.',
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = Provider.of<AuthService>(context).currentUser;
+    final user = context.watch<AuthService>().currentUser;
     return Scaffold(
       backgroundColor: kSlate50,
-      appBar: AppBar(title: const Text('Settings'), centerTitle: true),
-      body: ListView(
+      appBar: adminAppBar('Settings'),
+      body: AdminPage(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            // Profile hero
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [kAdminPrimary, kAdminPrimaryDark],
+                ),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: const [kAdminCardShadow],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      (user?.name.isNotEmpty == true ? user!.name : 'A')
+                          .substring(0, 1)
+                          .toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user?.name ?? 'Admin',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          user?.email ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.78),
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'ADMINISTRATOR',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.7,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            const AdminSectionLabel('Account & security'),
+            _Tile(
+              icon: Icons.lock_reset_outlined,
+              color: kAdminPrimary,
+              tint: kBlue50,
+              title: 'Send password reset email',
+              subtitle: 'We’ll email a secure reset link',
+              onTap: () => _resetPassword(context),
+            ),
+            const SizedBox(height: 22),
+
+            const AdminSectionLabel('About'),
+            _Tile(
+              icon: Icons.info_outline,
+              color: kSlate600,
+              tint: kSlate100,
+              title: 'About JomTravel Admin',
+              subtitle: 'Version 1.0.0',
+              onTap: () => _about(context),
+            ),
+            const SizedBox(height: 22),
+
+            const AdminSectionLabel('Session'),
+            _Tile(
+              icon: Icons.logout,
+              color: kRed600,
+              tint: kRed50,
+              title: 'Log out',
+              subtitle: 'End this admin session',
+              danger: true,
+              onTap: () => _logout(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final Color tint;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool danger;
+  const _Tile({
+    required this.icon,
+    required this.color,
+    required this.tint,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      border: danger ? kRed200 : null,
+      child: Row(
         children: [
           Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(16),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: kSlate100),
+              color: tint,
+              borderRadius: BorderRadius.circular(13),
             ),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const CircleAvatar(
-                      backgroundColor: Colors.purple,
-                      child: Icon(Icons.admin_panel_settings,
-                          color: Colors.white),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.name ?? 'Admin',
-                            style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: kSlate800),
-                          ),
-                          Text(user?.email ?? '',
-                              style: const TextStyle(
-                                  fontSize: 12, color: kSlate500)),
-                        ],
-                      ),
-                    ),
-                  ],
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: danger ? kRed700 : kSlate800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 12.5, color: kSlate500),
                 ),
               ],
             ),
           ),
-          _tile(
-            icon: Icons.lock_reset,
-            iconColor: kBlue600,
-            title: 'Send password reset email',
-            onTap: () => _resetPassword(context),
-          ),
-          _tile(
-            icon: Icons.info_outline,
-            iconColor: kSlate600,
-            title: 'About JomTravel Admin',
-            onTap: () => _about(context),
-          ),
-          const SizedBox(height: 8),
-          _tile(
-            icon: Icons.logout,
-            iconColor: Colors.red,
-            title: 'Log out',
-            onTap: () => _logout(context),
+          Icon(
+            Icons.chevron_right,
+            color: danger ? kRed200 : kSlate300,
+            size: 22,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _tile({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kSlate100),
-      ),
-      child: ListTile(
-        leading: Icon(icon, color: iconColor),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right, color: kSlate400),
-        onTap: onTap,
       ),
     );
   }

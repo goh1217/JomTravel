@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -33,6 +34,29 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
   final PageController _pageCtrl = PageController();
   int _photoIndex = 0;
 
+  /// Owner's current description for a business listing (fetched live).
+  String? _ownerDesc;
+
+  @override
+  void initState() {
+    super.initState();
+    final bid = widget.activity.businessId;
+    if (bid != null && bid.isNotEmpty) _loadOwnerDesc(bid);
+  }
+
+  Future<void> _loadOwnerDesc(String businessId) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('businesses')
+          .doc(businessId)
+          .get();
+      final desc = doc.data()?['description'] as String?;
+      if (mounted && desc != null && desc.trim().isNotEmpty) {
+        setState(() => _ownerDesc = desc);
+      }
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     _pageCtrl.dispose();
@@ -59,7 +83,10 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          if (widget.isLoading)
+          if (widget.activity.businessId != null &&
+              widget.activity.businessId!.isNotEmpty)
+            _buildListingContent()
+          else if (widget.isLoading)
             _buildLoading()
           else if (widget.details != null)
             _buildContent(widget.details!)
@@ -236,8 +263,7 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
                     Expanded(
                       child: Text(
                         d.todayHours!,
-                        style:
-                            const TextStyle(fontSize: 12, color: kSlate500),
+                        style: const TextStyle(fontSize: 12, color: kSlate500),
                       ),
                     ),
                   ],
@@ -249,6 +275,165 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () => _openInMaps(widget.activity),
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: const Text('View in Google Maps'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kBlue600,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Business listing (owner data: Firestore photos + saved address) ────────
+
+  /// Live owner description if loaded, else the value carried on the activity.
+  String _ownerNote(Activity a) {
+    if (_ownerDesc != null && _ownerDesc!.trim().isNotEmpty) return _ownerDesc!;
+    return a.ownerNote?.trim() ?? '';
+  }
+
+  Widget _buildListingContent() {
+    final a = widget.activity;
+    // Owner photos only — drop the generic placeholder fallback image.
+    final photos = a.gallery
+        .where((u) => u.isNotEmpty && !u.contains('photo-1596422846543'))
+        .toList();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (photos.isNotEmpty)
+          Stack(
+            children: [
+              SizedBox(
+                height: 200,
+                child: PageView.builder(
+                  controller: _pageCtrl,
+                  itemCount: photos.length,
+                  onPageChanged: (i) => setState(() => _photoIndex = i),
+                  itemBuilder: (_, i) => CachedNetworkImage(
+                    imageUrl: photos[i],
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => Container(color: kSlate100),
+                    errorWidget: (_, __, ___) => _photoFallback(),
+                  ),
+                ),
+              ),
+              if (photos.length > 1)
+                Positioned(
+                  bottom: 10,
+                  left: 0,
+                  right: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      photos.length,
+                      (i) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: _photoIndex == i ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: _photoIndex == i ? Colors.white : Colors.white54,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          )
+        else
+          _photoFallback(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                a.title,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: kSlate800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.location_on, size: 13, color: kSlate400),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      a.location,
+                      style: const TextStyle(fontSize: 12, color: kSlate500),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              if (a.description.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  a.description,
+                  style: const TextStyle(
+                      fontSize: 12.5, color: kSlate600, height: 1.4),
+                ),
+              ],
+              if (_ownerNote(a).isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: kBlue50,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.verified, size: 14, color: kBlue700),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _ownerNote(a),
+                          style: const TextStyle(
+                              fontSize: 12, color: kSlate700, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.access_time, size: 13, color: kSlate400),
+                  const SizedBox(width: 4),
+                  Text(
+                    a.openingHours,
+                    style: const TextStyle(fontSize: 12, color: kSlate500),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => _openInMaps(a),
                   icon: const Icon(Icons.map_outlined, size: 18),
                   label: const Text('View in Google Maps'),
                   style: ElevatedButton.styleFrom(
@@ -307,8 +492,10 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
             children: [
               const Icon(Icons.access_time, size: 13, color: kSlate400),
               const SizedBox(width: 4),
-              Text(a.openingHours,
-                  style: const TextStyle(fontSize: 12, color: kSlate500)),
+              Text(
+                a.openingHours,
+                style: const TextStyle(fontSize: 12, color: kSlate500),
+              ),
             ],
           ),
           if (widget.error != null) ...[
@@ -362,11 +549,16 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.image_not_supported_outlined,
-                color: kSlate300, size: 36),
+            const Icon(
+              Icons.image_not_supported_outlined,
+              color: kSlate300,
+              size: 36,
+            ),
             const SizedBox(height: 6),
-            Text(widget.activity.title,
-                style: const TextStyle(fontSize: 12, color: kSlate400)),
+            Text(
+              widget.activity.title,
+              style: const TextStyle(fontSize: 12, color: kSlate400),
+            ),
           ],
         ),
       ),
@@ -379,9 +571,7 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
       decoration: BoxDecoration(
         color: isOpen ? kGreen50 : const Color(0xFFFFF1F2),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isOpen ? kGreen200 : const Color(0xFFFFCDD2),
-        ),
+        border: Border.all(color: isOpen ? kGreen200 : const Color(0xFFFFCDD2)),
       ),
       child: Text(
         isOpen ? 'Open now' : 'Closed',
@@ -404,7 +594,7 @@ class _PlaceDetailSheetState extends State<PlaceDetailSheet> {
     if (a.city != null && a.city!.isNotEmpty) {
       placeId = PlacesService().getCachedPlaceId(a.title, a.city!);
     }
-    
+
     Uri uri;
     if (placeId != null && placeId.isNotEmpty) {
       uri = Uri.parse(

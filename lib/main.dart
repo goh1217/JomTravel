@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-
 import 'firebase_options.dart';
 import 'services/auth_service.dart';
 import 'providers/map_provider.dart';
@@ -16,8 +15,6 @@ import 'screens/admin/admin_dashboard_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Load environment variables
   await dotenv.load(fileName: ".env");
 
   // Enable latest Android Maps renderer (recommended over legacy renderer)
@@ -26,10 +23,8 @@ void main() async {
     mapsImpl.useAndroidViewSurface = true;
   }
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   runApp(
     MultiProvider(
       providers: [
@@ -83,34 +78,49 @@ class AuthWrapper extends StatelessWidget {
           return const LoginScreen();
         }
 
-        // Fetch user document to read role
-        return FutureBuilder(
-          future: authService.getCurrentUserProfile(user.uid),
-          builder: (context, profileSnapshot) {
-            if (profileSnapshot.connectionState == ConnectionState.waiting) {
+        // Single gatekeeper: resolve deleted / suspended / missing / ok once.
+        return FutureBuilder<AccessResult>(
+          future: authService.resolveAccess(user.uid),
+          builder: (context, accessSnap) {
+            if (accessSnap.connectionState == ConnectionState.waiting) {
               return const Scaffold(
                 body: Center(child: CircularProgressIndicator()),
               );
             }
 
-            if (profileSnapshot.hasError || !profileSnapshot.hasData) {
-              // Fallback if no document found, force sign out
-              FirebaseAuth.instance.signOut();
-              return const LoginScreen();
+            if (accessSnap.hasError || !accessSnap.hasData) {
+              return const _AccountBlockedScreen(
+                message:
+                    "We couldn't verify your account.\nCheck your connection and try again.",
+              );
             }
 
-            final appUser = profileSnapshot.data!;
+            final access = accessSnap.data!;
+            switch (access.status) {
+              case AccessStatus.deleted:
+                return const _AccountBlockedScreen(
+                  message:
+                      'This account has been removed by an administrator.',
+                );
+              case AccessStatus.missing:
+                return const _AccountBlockedScreen(
+                  message:
+                      'This account is no longer available.\nIf this is unexpected, contact support.',
+                );
+              case AccessStatus.suspended:
+                return const _AccountBlockedScreen(
+                  message:
+                      'Your account has been suspended.\nPlease contact support.',
+                );
+              case AccessStatus.ok:
+                break;
+            }
+
+            final appUser = access.user!;
             // Set user in provider state
             WidgetsBinding.instance.addPostFrameCallback((_) {
               Provider.of<AuthService>(context, listen: false).setUser(appUser);
             });
-
-            if (appUser.isSuspended) {
-              FirebaseAuth.instance.signOut();
-              return const Scaffold(
-                body: Center(child: Text('Account suspended. Contact support.')),
-              );
-            }
 
             if (appUser.role == 'traveler') {
               return const TravelerShell();
@@ -124,6 +134,75 @@ class AuthWrapper extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Shown when an already-signed-in user is blocked (e.g. suspended). Stays put
+/// until the user chooses to leave — no auto sign-out, so the message can't
+/// flash past. The button signs out and returns to login.
+class _AccountBlockedScreen extends StatelessWidget {
+  final String message;
+  const _AccountBlockedScreen({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFEE2E2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.block_rounded,
+                  size: 40,
+                  color: Color(0xFFDC2626),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Access denied',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0B1F1E),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: Color(0xFF6B7B7A),
+                ),
+              ),
+              const SizedBox(height: 28),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F3D3A),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () => FirebaseAuth.instance.signOut(),
+                child: const Text('Back to login'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

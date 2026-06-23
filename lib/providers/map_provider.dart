@@ -15,8 +15,7 @@ class MapProvider extends ChangeNotifier {
   bool _isLoadingDetails = false;
   String? _error;
 
-  MapProvider({int initialDayIndex = 0})
-      : _selectedDayIndex = initialDayIndex;
+  MapProvider({int initialDayIndex = 0}) : _selectedDayIndex = initialDayIndex;
 
   // ── Getters ──────────────────────────────────────────────────────────────
 
@@ -40,6 +39,8 @@ class MapProvider extends ChangeNotifier {
     _isLoadingDetails = false;
     _nearbyPlaces.clear(); // Clear nearby places when switching days
     _dayPolyline = null;
+    _prayerStops.clear(); // Clear prayer stops when switching days
+    _isLoadingPrayerStops = false;
     notifyListeners();
   }
 
@@ -103,20 +104,28 @@ class MapProvider extends ChangeNotifier {
   }
 
   // ── Nearby Search ────────────────────────────────────────────────────────
-  
+
   List<Activity> _nearbyPlaces = [];
   bool _isSearchingNearby = false;
 
   List<Activity> get nearbyPlaces => _nearbyPlaces;
   bool get isSearchingNearby => _isSearchingNearby;
 
-  Future<void> searchNearby(double lat, double lng) async {
+  Future<void> searchNearby(
+    double lat,
+    double lng, {
+    String? dietaryPreference,
+  }) async {
     _isSearchingNearby = true;
     _nearbyPlaces.clear();
     notifyListeners();
 
     try {
-      final results = await _placesService.searchNearbyPlaces(lat, lng);
+      final results = await _placesService.searchNearbyPlaces(
+        lat,
+        lng,
+        dietaryPreference: dietaryPreference,
+      );
       if (results != null) {
         _nearbyPlaces = results;
       }
@@ -129,5 +138,47 @@ class MapProvider extends ChangeNotifier {
   void clearNearbyPlaces() {
     _nearbyPlaces.clear();
     notifyListeners();
+  }
+
+  // ── Prayer Stops (Masjid / Surau) ─────────────────────────────────────────
+
+  List<Activity> _prayerStops = [];
+  bool _isLoadingPrayerStops = false;
+  bool _showPrayerStops = false;
+
+  List<Activity> get prayerStops => _prayerStops;
+  bool get isLoadingPrayerStops => _isLoadingPrayerStops;
+  bool get showPrayerStops => _showPrayerStops;
+
+  /// Toggles the prayer-stop overlay.
+  /// Fetches from the API on first enable; subsequent toggles use the cache.
+  Future<void> togglePrayerStops(List<Activity> activities) async {
+    if (_showPrayerStops) {
+      // Turn off — keep cached results so re-enable is instant
+      _showPrayerStops = false;
+      notifyListeners();
+      return;
+    }
+
+    _showPrayerStops = true;
+    notifyListeners();
+
+    // Only fetch if we don't already have results for this day
+    if (_prayerStops.isEmpty) {
+      _isLoadingPrayerStops = true;
+      notifyListeners();
+      try {
+        final results = await _placesService.searchMosquesAlongRoute(
+          activities,
+        );
+        _prayerStops = results;
+        debugPrint(
+          '[MapProvider] Prayer stops loaded: ${results.length} masjid/surau found along route',
+        );
+      } finally {
+        _isLoadingPrayerStops = false;
+        notifyListeners();
+      }
+    }
   }
 }
