@@ -80,6 +80,13 @@ service cloud.firestore {
                                   'monthlyViews', 'monthlySaves']);
     }
 
+    // Activity feed written by business owners (new listing) and admins
+    // (approve/reject). Only admins may read the full feed.
+    match /activity/{activityId} {
+      allow create: if request.auth != null;
+      allow read, write: if isAdmin();
+    }
+
     // Cache collections for Gemini API calls to optimize token usage and latency
     match /cached_attractions/{cacheId} {
       allow read, write: if request.auth != null;

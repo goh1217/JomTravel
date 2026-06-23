@@ -348,6 +348,12 @@ class _CreateListingScreenState extends State<CreateListingScreen> {
           'monthlySaves': <String, int>{},
           'createdAt': FieldValue.serverTimestamp(),
         });
+        // Log new registration to the admin activity feed.
+        await FirebaseFirestore.instance.collection('activity').add({
+          'type': 'registered',
+          'businessName': name,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
       }
 
       if (!mounted) return;
