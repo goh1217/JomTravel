@@ -18,6 +18,7 @@ import '../../services/places_service.dart';
 import '../../services/weather_service.dart';
 import '../../services/holiday_service.dart';
 import 'packing_list_screen.dart';
+import 'traveler_shell.dart';
 
 /// Day rain probability above which outdoor activities get a warning chip.
 const double _kRainWarnThreshold = 60.0;
@@ -582,8 +583,15 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                 ),
                 const SizedBox(width: 8),
                 GestureDetector(
-                  onTap: () =>
-                      Navigator.popUntil(context, (route) => route.isFirst),
+                  // Close = leave the itinerary and return to the main page.
+                  // popUntil(isFirst) lands back on the shell but keeps whatever
+                  // tab was active (e.g. the Plan tab), so rebuild a fresh shell
+                  // which always opens on Home.
+                  onTap: () => Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(builder: (_) => const TravelerShell()),
+                    (route) => false,
+                  ),
                   child: Container(
                     width: 36,
                     height: 36,

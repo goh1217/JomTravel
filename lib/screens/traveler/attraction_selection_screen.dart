@@ -111,6 +111,7 @@ class AttractionSelectionScreen extends StatefulWidget {
 class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
   late List<AttractionCandidate> _attractions;
   bool _isGenerating = false;
+  bool _showSuccess = false;
   String? _budgetError;
 
   // ── Holiday awareness (Tasks 1–5) ──────────────────────────────────────────
@@ -462,7 +463,16 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
 
       if (!mounted) return;
 
-      Navigator.push(
+      // Swap the loading overlay for a celebratory success burst, hold it
+      // briefly, then reveal the itinerary.
+      setState(() {
+        _isGenerating = false;
+        _showSuccess = true;
+      });
+      await Future.delayed(const Duration(milliseconds: 2800));
+      if (!mounted) return;
+
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => ItineraryScreen(itinerary: itinerary),
@@ -474,7 +484,12 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
         _showSnack('Failed to generate plan: ${e.toString()}');
       }
     } finally {
-      if (mounted) setState(() => _isGenerating = false);
+      if (mounted) {
+        setState(() {
+          _isGenerating = false;
+          _showSuccess = false;
+        });
+      }
     }
   }
 
@@ -505,6 +520,10 @@ class _AttractionSelectionScreenState extends State<AttractionSelectionScreen> {
             ),
           ),
           TravelLoadingOverlay(isVisible: _isGenerating),
+          TripReadyOverlay(
+            isVisible: _showSuccess,
+            destination: widget.destination,
+          ),
         ],
       ),
     );

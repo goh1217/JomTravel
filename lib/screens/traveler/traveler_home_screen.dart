@@ -9,6 +9,8 @@ import '../../services/places_service.dart';
 import '../../services/weather_service.dart';
 import '../../utils/trip_rebuild.dart';
 import '../../widgets/dietary_badge.dart';
+import '../../widgets/shimmer.dart';
+import '../../widgets/entrance.dart';
 import 'itinerary_screen.dart';
 import 'my_trips_screen.dart';
 import 'plan_trip_screen.dart';
@@ -17,6 +19,15 @@ import 'plan_trip_screen.dart';
 /// weather alert. Lower than the itinerary screen's 60% so travellers see
 /// "moderate" rain warnings earlier in the planning flow.
 const double _kHomeRainAdvisoryThreshold = 40.0;
+
+// Sunset-over-Langkawi palette — shared with the login screen so the whole app
+// reads as one cohesive product instead of two designs bolted together.
+const _ink = Color(0xFF0B1F1E);
+const _deepTeal = Color(0xFF0F3D3A);
+const _teal = Color(0xFF115E59);
+const _sun = Color(0xFFF6A12B);
+const _coral = Color(0xFFEF6F4E);
+const _cream = Color(0xFFFFF8EF);
 
 class TravelerHomeScreen extends StatelessWidget {
   const TravelerHomeScreen({super.key});
@@ -58,7 +69,8 @@ class _HeroSection extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2563EB), Color(0xFF1D4ED8), Color(0xFF3730A3)],
+          colors: [_ink, _deepTeal, _teal, _coral],
+          stops: [0.0, 0.4, 0.72, 1.0],
         ),
       ),
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
@@ -72,23 +84,24 @@ class _HeroSection extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Selamat pagi ☀️',
-                    style: TextStyle(color: Colors.blue[200], fontSize: 12),
+                    style: TextStyle(color: _sun, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     userName,
                     style: const TextStyle(
+                      fontFamily: 'serif',
                       color: Colors.white,
-                      fontSize: 22,
+                      fontSize: 24,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Explore Malaysia — 16 states await',
-                    style: TextStyle(color: Colors.blue[200], fontSize: 12),
+                    style: TextStyle(color: _cream.withAlpha(180), fontSize: 12),
                   ),
                   // Dietary preference badge
                   if (dietaryPreference != null &&
@@ -113,10 +126,10 @@ class _HeroSection extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.auto_awesome,
                       size: 12,
-                      color: Colors.yellow[300],
+                      color: _sun,
                     ),
                     const SizedBox(width: 4),
                     const Text(
@@ -141,7 +154,9 @@ class _HeroSection extends StatelessWidget {
 }
 
 class _StatCard extends StatelessWidget {
-  final String value;
+  /// Live count, or null while the underlying query is still loading (shows a
+  /// shimmer placeholder instead of a number).
+  final int? value;
   final String label;
   const _StatCard({required this.value, required this.label});
 
@@ -156,19 +171,31 @@ class _StatCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+            SizedBox(
+              height: 26,
+              child: Center(
+                child: value == null
+                    ? const ShimmerBox(width: 28, height: 22, radius: 6)
+                    : TweenAnimationBuilder<int>(
+                        tween: IntTween(begin: 0, end: value!),
+                        duration: const Duration(milliseconds: 900),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, v, __) => Text(
+                          '$v',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
               ),
             ),
             const SizedBox(height: 2),
             Text(
               label,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.blue[200], fontSize: 9),
+              style: TextStyle(color: _cream.withAlpha(170), fontSize: 9),
             ),
           ],
         ),
@@ -245,14 +272,13 @@ class _HomeStatsState extends State<_HomeStats> {
 
   @override
   Widget build(BuildContext context) {
-    String v(int n) => _loading ? '—' : '$n';
     return Row(
       children: [
-        _StatCard(value: v(_upcoming), label: 'Upcoming Trips'),
+        _StatCard(value: _loading ? null : _upcoming, label: 'Upcoming Trips'),
         const SizedBox(width: 12),
-        _StatCard(value: v(_states), label: 'States Visited'),
+        _StatCard(value: _loading ? null : _states, label: 'States Visited'),
         const SizedBox(width: 12),
-        _StatCard(value: v(_saved), label: 'Saved Spots'),
+        _StatCard(value: _loading ? null : _saved, label: 'Saved Spots'),
       ],
     );
   }
@@ -272,15 +298,15 @@ class _ContentSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 16),
-          _WeatherAlert(),
+          FadeSlideIn(delay: const Duration(milliseconds: 60), child: _WeatherAlert()),
           const SizedBox(height: 16),
-          _TripsSection(),
+          FadeSlideIn(delay: const Duration(milliseconds: 140), child: _TripsSection()),
           const SizedBox(height: 16),
-          _TrendingSection(),
+          FadeSlideIn(delay: const Duration(milliseconds: 220), child: _TrendingSection()),
           const SizedBox(height: 16),
-          _PlanByState(),
+          FadeSlideIn(delay: const Duration(milliseconds: 300), child: _PlanByState()),
           const SizedBox(height: 16),
-          _PlanCTA(),
+          FadeSlideIn(delay: const Duration(milliseconds: 380), child: _PlanCTA()),
           const SizedBox(height: 24),
         ],
       ),
@@ -527,9 +553,10 @@ class _TripsSection extends StatelessWidget {
             const Text(
               'My Trips 🇲🇾',
               style: TextStyle(
-                fontSize: 14,
+                fontFamily: 'serif',
+                fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: kSlate800,
+                color: _ink,
               ),
             ),
             Row(
@@ -564,12 +591,12 @@ class _TripsSection extends StatelessWidget {
                       Text(
                         'Plan New',
                         style: TextStyle(
-                          color: kBlue600,
+                          color: _teal,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Icon(Icons.chevron_right, size: 14, color: kBlue600),
+                      Icon(Icons.chevron_right, size: 14, color: _teal),
                     ],
                   ),
                 ),
@@ -588,9 +615,10 @@ class _TripsSection extends StatelessWidget {
                 .snapshots(),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
-                return const SizedBox(
-                  height: 80,
-                  child: Center(child: CircularProgressIndicator()),
+                return const ShimmerBox(
+                  width: double.infinity,
+                  height: 160,
+                  radius: 16,
                 );
               }
               final docs = snap.data?.docs ?? [];
@@ -869,14 +897,15 @@ class _TrendingSection extends StatelessWidget {
       children: [
         Row(
           children: const [
-            Icon(Icons.trending_up, color: kBlue600, size: 16),
+            Icon(Icons.trending_up, color: _coral, size: 16),
             SizedBox(width: 6),
             Text(
               'Trending in Malaysia',
               style: TextStyle(
-                fontSize: 14,
+                fontFamily: 'serif',
+                fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: kSlate800,
+                color: _ink,
               ),
             ),
           ],
@@ -997,9 +1026,10 @@ class _PlanByState extends StatelessWidget {
         const Text(
           'Plan by State',
           style: TextStyle(
-            fontSize: 14,
+            fontFamily: 'serif',
+            fontSize: 17,
             fontWeight: FontWeight.bold,
-            color: kSlate800,
+            color: _ink,
           ),
         ),
         const SizedBox(height: 12),
@@ -1063,11 +1093,11 @@ class _PlanCTA extends StatelessWidget {
       ),
       child: Container(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [kBlue600, kIndigo600]),
+          gradient: const LinearGradient(colors: [_deepTeal, _ink]),
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: kBlue600.withAlpha(51),
+              color: _ink.withAlpha(51),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -1091,7 +1121,7 @@ class _PlanCTA extends StatelessWidget {
                   SizedBox(height: 4),
                   Text(
                     'AI builds your perfect itinerary by state',
-                    style: TextStyle(color: Color(0xFFBFDBFE), fontSize: 11),
+                    style: TextStyle(color: Color(0xFFFDE8C8), fontSize: 11),
                   ),
                 ],
               ),
