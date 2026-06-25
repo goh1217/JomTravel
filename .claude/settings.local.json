@@ -43,7 +43,17 @@
       "Bash(npm init *)",
       "Bash(npm install *)",
       "Bash(node -e \"console.log\\(require\\('firebase/package.json'\\).version\\)\")",
-      "Bash(node seed.mjs)"
+      "Bash(node seed.mjs)",
+      "Bash(flutter build *)",
+      "Bash(cp \"C:\\\\Users\\\\zhuoh\\\\Y3S2\\\\MAP\\\\Project\\\\Code\\\\JomTravel\\\\build\\\\app\\\\outputs\\\\flutter-apk\\\\app-release.apk\" \"C:\\\\Users\\\\zhuoh\\\\Desktop\\\\JomTravel.apk\")",
+      "Read(//c/Users/zhuoh/Desktop/**)",
+      "Bash(ls -d \"C:\\\\Users\\\\zhuoh\\\\Desktop\" \"C:\\\\Users\\\\zhuoh\\\\OneDrive\\\\Desktop\" \"C:\\\\Users\\\\zhuoh\\\\OneDrive\\\\桌面\" 2>/dev/null)",
+      "Bash(cp \"C:\\\\Users\\\\zhuoh\\\\Y3S2\\\\MAP\\\\Project\\\\Code\\\\JomTravel\\\\build\\\\app\\\\outputs\\\\flutter-apk\\\\app-release.apk\" \"C:\\\\Users\\\\zhuoh\\\\OneDrive\\\\Desktop\\\\JomTravel.apk\" && ls -la \"C:\\\\Users\\\\zhuoh\\\\OneDrive\\\\Desktop\\\\JomTravel.apk\")",
+      "Bash(adb devices *)",
+      "Bash(adb install *)",
+      "Bash(adb shell *)",
+      "Bash(adb exec-out *)",
+      "Bash(adb logcat *)"
     ]
   }
 }
