@@ -12,16 +12,34 @@ class PendingRegistrationsScreen extends StatelessWidget {
   Future<void> _setStatus(
     BuildContext context,
     String docId,
-    String status,
-  ) async {
+    String businessName,
+    String status, {
+    String? reason,
+  }) async {
     try {
-      await FirebaseFirestore.instance
-          .collection('businesses')
-          .doc(docId)
-          .update({
-            'status': status,
-            'reviewedAt': FieldValue.serverTimestamp(),
-          });
+      final update = <String, dynamic>{
+        'status': status,
+        'reviewedAt': FieldValue.serverTimestamp(),
+      };
+      if (status == 'rejected' && reason != null && reason.isNotEmpty) {
+        update['rejectionReason'] = reason;
+      } else if (status == 'approved') {
+        // Clear any previous rejection reason when approving.
+        update['rejectionReason'] = FieldValue.delete();
+      }
+
+      final fs = FirebaseFirestore.instance;
+      await fs.collection('businesses').doc(docId).update(update);
+
+      // Write to activity feed.
+      await fs.collection('activity').add({
+        'type': status,
+        'businessName': businessName,
+        'timestamp': FieldValue.serverTimestamp(),
+        if (status == 'rejected' && reason != null && reason.isNotEmpty)
+          'reason': reason,
+      });
+
       if (context.mounted) {
         adminToast(
           context,
@@ -34,32 +52,73 @@ class PendingRegistrationsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _confirmReject(BuildContext context, String docId, String name) async {
-    final ok = await showDialog<bool>(
+  Future<void> _confirmReject(
+    BuildContext context,
+    String docId,
+    String name,
+  ) async {
+    final reasonCtrl = TextEditingController();
+    final result = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Reject listing?'),
-        content: Text(
-          'Reject “$name”? The owner will need to re-submit to be listed.',
-          style: const TextStyle(color: kSlate600, height: 1.4),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Reject “$name”? The owner will see your reason and can re-submit.',
+              style: const TextStyle(color: kSlate600, height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Reason for rejection (required)',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kRed600),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Reject'),
+          StatefulBuilder(
+            builder: (ctx2, setSt) {
+              reasonCtrl.addListener(() => setSt(() {}));
+              return FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: kRed600),
+                onPressed: reasonCtrl.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.pop(ctx, true),
+                child: const Text('Reject'),
+              );
+            },
           ),
         ],
       ),
     );
-    if (ok == true && context.mounted) {
-      await _setStatus(context, docId, 'rejected');
+    if (result == true && context.mounted) {
+      await _setStatus(
+        context,
+        docId,
+        name,
+        'rejected',
+        reason: reasonCtrl.text.trim(),
+      );
     }
+    reasonCtrl.dispose();
   }
 
   Future<String> _resolveOwnerName(String ownerId) async {
@@ -152,7 +211,7 @@ class PendingRegistrationsScreen extends StatelessWidget {
                           createdAt:
                               (data['createdAt'] as Timestamp?)?.toDate(),
                           onApprove: () =>
-                              _setStatus(context, doc.id, 'approved'),
+                              _setStatus(context, doc.id, name, 'approved'),
                           onReject: () => _confirmReject(context, doc.id, name),
                         );
                       },

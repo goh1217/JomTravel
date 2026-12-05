@@ -32,6 +32,7 @@ class BusinessListing {
   /// Entry fee per pax (MYR). Feeds the traveler budget calculation.
   final double estimatedCost;
   final String status; // 'pending' | 'approved' | 'rejected'
+  final String? rejectionReason;
   final int viewCount;
   final int saveCount;
   final Map<String, int> monthlyViews;
@@ -55,6 +56,7 @@ class BusinessListing {
     required this.photoUrls,
     required this.estimatedCost,
     required this.status,
+    this.rejectionReason,
     required this.viewCount,
     required this.saveCount,
     required this.monthlyViews,
@@ -104,6 +106,7 @@ class BusinessListing {
           (data['photoUrls'] as List<dynamic>?)?.cast<String>() ?? const [],
       estimatedCost: (data['estimatedCost'] as num?)?.toDouble() ?? 0,
       status: data['status'] as String? ?? 'pending',
+      rejectionReason: data['rejectionReason'] as String?,
       viewCount: (data['viewCount'] as num?)?.toInt() ?? 0,
       saveCount: (data['saveCount'] as num?)?.toInt() ?? 0,
       monthlyViews: _intMap(data['monthlyViews']),

@@ -46,8 +46,12 @@ class AdminDashboardScreen extends StatelessWidget {
                 kpis: [
                   _Kpi('Users', _count(users), Icons.groups_outlined,
                       const Color(0xFF38BDF8)),
-                  _Kpi('Businesses', _count(biz), Icons.storefront_outlined,
-                      const Color(0xFF34D399)),
+                  _Kpi(
+                    'Approved',
+                    _count(biz.where('status', isEqualTo: 'approved')),
+                    Icons.storefront_outlined,
+                    const Color(0xFF34D399),
+                  ),
                   _Kpi(
                     'Pending',
                     _count(biz.where('status', isEqualTo: 'pending')),
@@ -122,6 +126,15 @@ class AdminDashboardScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 28),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: AdminSectionLabel('Recent Activity'),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: _RecentActivityFeed(),
               ),
               const SizedBox(height: 28),
               const Center(
@@ -478,6 +491,180 @@ class _PendingBanner extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+// ── Recent activity feed ─────────────────────────────────────────────────────
+
+class _RecentActivityFeed extends StatelessWidget {
+  const _RecentActivityFeed();
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = FirebaseFirestore.instance
+        .collection('activity')
+        .orderBy('timestamp', descending: true)
+        .limit(10)
+        .snapshots();
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final docs = snap.data?.docs ?? [];
+        if (docs.isEmpty) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: kSlate100),
+            ),
+            child: const Center(
+              child: Text(
+                'No activity yet',
+                style: TextStyle(fontSize: 13, color: kSlate400),
+              ),
+            ),
+          );
+        }
+        return Column(
+          children: docs.map((doc) {
+            final data = doc.data();
+            final type = data['type'] as String? ?? '';
+            final name = data['businessName'] as String? ?? 'Unknown';
+            final reason = data['reason'] as String?;
+            final ts = data['timestamp'] as Timestamp?;
+            return _ActivityRow(
+              type: type,
+              businessName: name,
+              reason: reason,
+              timestamp: ts?.toDate(),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+}
+
+class _ActivityRow extends StatelessWidget {
+  final String type;
+  final String businessName;
+  final String? reason;
+  final DateTime? timestamp;
+
+  const _ActivityRow({
+    required this.type,
+    required this.businessName,
+    this.reason,
+    this.timestamp,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, label) = switch (type) {
+      'approved' => (
+          Icons.check_circle_outline,
+          const Color(0xFF22C55E),
+          'Approved',
+        ),
+      'rejected' => (
+          Icons.cancel_outlined,
+          kRed600,
+          'Rejected',
+        ),
+      _ => (
+          Icons.storefront_outlined,
+          kAdminPrimary,
+          'Registered',
+        ),
+    };
+
+    final timeStr = _fmt(timestamp);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kSlate100),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 19, color: color),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RichText(
+                  text: TextSpan(
+                    style: const TextStyle(
+                        fontSize: 13.5, color: kSlate800, height: 1.35),
+                    children: [
+                      TextSpan(
+                        text: '$label · ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: color,
+                        ),
+                      ),
+                      TextSpan(text: businessName),
+                    ],
+                  ),
+                ),
+                if (reason != null && reason!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Reason: $reason',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: kSlate500,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+                if (timeStr.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    timeStr,
+                    style: const TextStyle(fontSize: 11, color: kSlate400),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _fmt(DateTime? d) {
+    if (d == null) return '';
+    final now = DateTime.now();
+    final diff = now.difference(d);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 }
 
